@@ -1,0 +1,10 @@
+node_modules/
+web/dist/
+.env
+.env.local
+.pglite/
+data/raw/
+evals/results/*.json
+!evals/results/latest-summary.json
+*.log
+.DS_Store

@@ -25,10 +25,11 @@ const ALLERGEN_ALIASES: Record<string, Allergen[]> = {
   gluten: ['gluten'], wheat: ['gluten'],
   soy: ['soy'], soya: ['soy'],
   peanut: ['peanut'], peanuts: ['peanut'], groundnut: ['peanut'],
-  tree_nut: ['tree_nut'], tree_nuts: ['tree_nut'], treenut: ['tree_nut'], cashew: ['tree_nut'],
-  almond: ['tree_nut'], walnut: ['tree_nut'], nuts: ['peanut', 'tree_nut'], nut: ['peanut', 'tree_nut'],
+  tree_nut: ['tree_nut'], tree_nuts: ['tree_nut'], treenut: ['tree_nut'], treenuts: ['tree_nut'], cashew: ['tree_nut'], cashews: ['tree_nut'],
+  almond: ['tree_nut'], almonds: ['tree_nut'], walnut: ['tree_nut'], nuts: ['peanut', 'tree_nut'], nut: ['peanut', 'tree_nut'],
   egg: ['egg'], eggs: ['egg'],
   shellfish: ['shellfish'], prawn: ['shellfish'], prawns: ['shellfish'], shrimp: ['shellfish'],
+  shrimps: ['shellfish'],
   crab: ['shellfish'], lobster: ['shellfish'],
 };
 
@@ -84,4 +85,19 @@ export function checkDish(r: Restrictions, dish: DishFacts): BlockReason[] {
     if (mine.has(a as Allergen)) reasons.push({ code: 'ALLERGEN', allergen: a, message: `Contains ${a}, which is in your allergens.` });
   }
   return reasons;
+}
+
+/** Limits stated in a conversation, on top of the saved profile. */
+export interface ExtraRestrictions {
+  diet?: Diet;
+  allergens: string[];
+}
+
+/** Each diet's allowed dishes are a subset of the one before it. */
+const STRICTNESS: Diet[] = ['nonveg', 'eggetarian', 'veg', 'jain'];
+
+/** Combine restrictions. Can only tighten: the stricter diet wins and allergens are unioned. */
+export function narrow<T extends Restrictions>(base: T, extra: ExtraRestrictions): T {
+  const diet = extra.diet && STRICTNESS.indexOf(extra.diet) > STRICTNESS.indexOf(base.diet) ? extra.diet : base.diet;
+  return { ...base, diet, allergens: [...new Set([...base.allergens, ...normalizeAllergens(extra.allergens)])] };
 }

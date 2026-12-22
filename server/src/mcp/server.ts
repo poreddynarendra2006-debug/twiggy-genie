@@ -8,6 +8,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { config } from '../config';
 import type { Db } from '../db/client';
+import { DIETS } from '../domain/diet';
 import { AppError } from '../domain/errors';
 import { publicProfile, type User } from '../services/auth';
 import { addToCart, clearCart, getCart, updateCartItem } from '../services/cart';
@@ -67,6 +68,7 @@ export function buildMcpServer(db: Db, user: User): McpServer {
       min_spice: z.number().int().min(0).max(5).optional().describe('3+ for "spicy"'),
       max_spice: z.number().int().min(0).max(5).optional().describe('1-2 for "mild" / "less spicy"'),
       min_rating: z.number().min(0).max(5).optional(),
+      diet: z.enum(DIETS).optional().describe('Only if the user asks for a stricter diet than their profile, e.g. "jain food". Cannot loosen it.'),
       exclude_allergens: z.array(z.string()).optional().describe('Extra allergens mentioned in this conversation, added to the profile ones'),
       sort: z.enum(['relevance', 'rating', 'eta', 'price']).optional(),
       limit: z.number().int().min(1).max(10).optional(),

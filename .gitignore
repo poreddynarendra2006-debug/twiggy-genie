@@ -8,3 +8,4 @@ evals/results/*.json
 !evals/results/latest-summary.json
 *.log
 .DS_Store
+.claude/

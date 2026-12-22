@@ -1,3 +1,4 @@
+import { mountChat } from './agent/routes';
 import { createApp } from './app';
 import { config } from './config';
 import { getDb } from './db/client';
@@ -8,7 +9,7 @@ const db = getDb();
 const seeded = await ensureSeeded(db);
 if (seeded) console.log(`[boot] seeded ${seeded.restaurants} restaurants and ${seeded.dishes} dishes`);
 
-const app = createApp(db);
+const app = createApp(db, { mountChat: mountChat(db) });
 
 // Order-status simulator. Tracking also advances orders on read, so a sleeping
 // instance (Render free tier) still reports the right status when it wakes.

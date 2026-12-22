@@ -119,3 +119,13 @@ CREATE TABLE IF NOT EXISTS order_events (
   at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS order_events_order_idx ON order_events (order_id, id);
+
+-- One Genie conversation per user, kept on the server so the client cannot
+-- forge an earlier preview. `messages` is JSON (not JSONB) to keep key order.
+CREATE TABLE IF NOT EXISTS chats (
+  user_id                  UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  messages                 JSON NOT NULL DEFAULT '[]',
+  pending_confirmation_id  TEXT REFERENCES order_confirmations(id),   -- preview shown in the last turn
+  restrictions             JSONB NOT NULL DEFAULT '{"allergens":[]}', -- limits stated in this chat
+  updated_at               TIMESTAMPTZ NOT NULL DEFAULT now()
+);

@@ -11,6 +11,7 @@ import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { config } from './config';
 import type { Db } from './db/client';
+import { DIETS, narrow } from './domain/diet';
 import { AppError } from './domain/errors';
 import { buildMcpServer } from './mcp/server';
 import * as auth from './services/auth';
@@ -164,9 +165,21 @@ export function createApp(db: Db, opts: { mountChat?: (app: express.Express, req
   opts.mountChat?.(app, webUser);
 
   // ---------- MCP: Streamable HTTP, stateless, bearer auth per user ----------
-  app.post('/mcp', limiter(600), requireUser(false), async (req, res, next) => {
+  const mcpLimiter = rateLimit({ windowMs: 60_000, limit: 300, keyGenerator: (req) => req.user!.id, standardHeaders: 'draft-8', legacyHeaders: false });
+  /** Optional extra limits for this request. narrow() can only tighten the profile, so any caller may send it. */
+  const restrictHeader = z.object({ diet: z.enum(DIETS).optional(), allergens: z.array(z.string().max(40)).max(30).default([]) });
+  app.post('/mcp', requireUser(false), mcpLimiter, async (req, res, next) => {
     try {
-      const server = buildMcpServer(db, req.user!);
+      const raw = req.get('x-twiggy-restrict');
+      let user = req.user!;
+      if (raw) {
+        try {
+          user = narrow(user, restrictHeader.parse(JSON.parse(raw)));
+        } catch {
+          throw new AppError('BAD_RESTRICTIONS', 'X-Twiggy-Restrict must be JSON like {"diet":"veg","allergens":["peanut"]}.'); // fail closed
+        }
+      }
+      const server = buildMcpServer(db, user);
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       res.on('close', () => {
         transport.close();

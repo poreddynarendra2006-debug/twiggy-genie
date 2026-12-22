@@ -7,7 +7,7 @@
  * restrictions are ALWAYS applied; callers can only narrow them further.
  */
 import type { Queryable } from '../db/client';
-import { checkDish, normalizeAllergens, type BlockReason } from '../domain/diet';
+import { checkDish, narrow, type BlockReason, type Diet } from '../domain/diet';
 import { AppError, notFound } from '../domain/errors';
 import { haversineKm, travelMinutes } from '../domain/geo';
 import type { User } from './auth';
@@ -142,6 +142,7 @@ export interface SearchParams {
   max_eta_minutes?: number;    // per dish: prep + travel
   min_spice?: number;
   max_spice?: number;
+  diet?: Diet;                 // stricter than the profile, for this search only
   exclude_allergens?: string[]; // on top of the profile's allergens
   include_closed?: boolean;
   sort?: 'relevance' | 'rating' | 'eta' | 'price';
@@ -151,7 +152,7 @@ export interface SearchParams {
 export async function searchRestaurants(db: Queryable, user: User, p: SearchParams) {
   const cat = await loadCatalog(db);
   const { terms, ignored } = parseQuery(p.query);
-  const restrictions = { diet: user.diet, allergens: [...user.allergens, ...normalizeAllergens(p.exclude_allergens)] };
+  const restrictions = narrow({ diet: user.diet, allergens: user.allergens }, { diet: p.diet, allergens: p.exclude_allergens ?? [] });
   const cuisine = p.cuisine?.trim().toLowerCase();
   const limit = Math.min(Math.max(p.limit ?? 5, 1), 10);
 
@@ -208,9 +209,9 @@ export async function searchRestaurants(db: Queryable, user: User, p: SearchPara
     applied: {
       query_terms: terms,
       ignored_query_words: ignored,
-      profile_diet: user.diet,
+      diet: restrictions.diet,
       excluded_allergens: restrictions.allergens,
-      ...Object.fromEntries(Object.entries(p).filter(([k, v]) => v != null && k !== 'query' && k !== 'exclude_allergens')),
+      ...Object.fromEntries(Object.entries(p).filter(([k, v]) => v != null && !['query', 'diet', 'exclude_allergens'].includes(k))),
     },
     total_matches: results.length,
     results: results.slice(0, limit).map(({ _score, ...rest }) => rest),

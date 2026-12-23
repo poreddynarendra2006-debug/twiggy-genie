@@ -44,6 +44,20 @@ None of these depend on the prompt:
 - **Limits stated in chat** ("no peanuts, I'm vegetarian") are read by code and sent as an `X-Twiggy-Restrict` header on every MCP call. They can only tighten the profile, and last until "New chat".
 - **Chat history lives on the server**, so a client cannot forge an earlier preview.
 
+## Evals
+
+`npm run eval` runs the 40 sample intents end to end: real server, real MCP calls over HTTP, live Gemini, and a scripted user who answers "yes" to previews. `evals/grade.ts` scores each conversation in code, with no LLM judge. It re-checks every dish against the raw dataset with its own diet and allergen rules, so a server bug cannot hide itself.
+
+- "Nothing matches" counts as a success only when the dataset really has no match.
+- Ordering a different dish than the one asked for is a failure, even if it is safe.
+- API errors are reported separately and never counted as successes.
+
+Set `EVAL_RPM` to your Gemini requests-per-minute limit, and use `npm run eval -- --resume` to continue after hitting a daily quota.
+
+<!-- EVALS:START -->
+Not run against live Gemini yet.
+<!-- EVALS:END -->
+
 ## Feature status
 
 | Item | Status |
@@ -53,7 +67,7 @@ None of these depend on the prompt:
 | M3 MCP server | Done: typed schemas, bearer auth, confirmation-id flow |
 | M4 Genie agent | Built and tested with a scripted model; not yet run against live Gemini |
 | M5 Guardrails in code | Done in the API, MCP and agent layers |
-| M6 Evals | Pending |
+| M6 Evals | Script and grader done; live Gemini run pending |
 | G1 Streaming and tool trace | Done |
 | G2 Preference memory | Tool done (`get_profile` returns usuals); not yet checked with live Gemini |
 | G3 Live tracking in chat | Done (SSE) |

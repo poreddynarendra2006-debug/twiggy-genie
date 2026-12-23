@@ -27,6 +27,7 @@ interface Catalog {
   restaurants: Map<string, Restaurant>;
   dishes: Map<string, Dish>;
   dishesByRestaurant: Map<string, Dish[]>;
+  dishWords: Set<string>; // every word used in a dish name, singular
 }
 
 let cache: Promise<Catalog> | null = null;
@@ -49,7 +50,8 @@ export function loadCatalog(db: Queryable): Promise<Catalog> {
       list.push(dish);
       dishesByRestaurant.set(dish.restaurant_id, list);
     }
-    return { restaurants, dishes, dishesByRestaurant };
+    const dishWords = new Set([...dishes.values()].flatMap((d) => wordsOf(d.name)));
+    return { restaurants, dishes, dishesByRestaurant, dishWords };
   })();
   cache.catch(() => (cache = null));
   return cache;
@@ -125,14 +127,35 @@ const STOPWORDS = new Set([
 ]);
 
 const singular = (w: string) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
+const wordsOf = (s: string) => (s.toLowerCase().match(/[a-z]+/g) ?? []).map(singular);
 
 export function parseQuery(q: string | undefined) {
   const words = (q ?? '').toLowerCase().match(/[a-z]+/g) ?? [];
   const terms: string[] = [];
   const ignored: string[] = [];
   for (const w of words) (STOPWORDS.has(w) ? ignored : terms).push(singular(w));
-  return { terms, ignored };
+  return { terms, numbers: (q ?? '').match(/\d+/g) ?? [], ignored };
 }
+
+/**
+ * Does the query mean this dish, or this restaurant?
+ * A word that names food ("biryani", "chicken") must be in the DISH name:
+ * a kathi roll from a biryani place is not a "chicken biryani". Other words
+ * ("chinese", "hub") may match the restaurant's name or cuisine.
+ */
+function matchKind(q: { terms: string[]; numbers: string[] }, d: Dish, r: Restaurant, dishWords: Set<string>): 'dish' | 'restaurant' | null {
+  if (!q.terms.length) return 'dish';
+  const dish = d.name.toLowerCase();
+  const place = `${r.name} ${r.cuisine}`.toLowerCase();
+  if (q.terms.every((t) => dish.includes(t) || (!dishWords.has(t) && place.includes(t)))) return 'dish';
+  // The whole query names the place, including its number ("Dosa Junction 7" is not "Dosa Junction 73").
+  const nameParts = r.name.split(/\s+/);
+  return q.terms.every((t) => place.includes(t)) && q.numbers.every((n) => nameParts.includes(n)) ? 'restaurant' : null;
+}
+
+/** The user typed this restaurant's own name, e.g. "Dosa Junction 7". */
+const namesPlace = (r: Restaurant, terms: string[], numbers: string[]) =>
+  terms.length > 1 && terms.every((t) => r.name.toLowerCase().includes(t)) && numbers.every((n) => r.name.split(/\s+/).includes(n));
 
 export interface SearchParams {
   query?: string;
@@ -151,7 +174,7 @@ export interface SearchParams {
 
 export async function searchRestaurants(db: Queryable, user: User, p: SearchParams) {
   const cat = await loadCatalog(db);
-  const { terms, ignored } = parseQuery(p.query);
+  const { terms, numbers, ignored } = parseQuery(p.query);
   const restrictions = narrow({ diet: user.diet, allergens: user.allergens }, { diet: p.diet, allergens: p.exclude_allergens ?? [] });
   const cuisine = p.cuisine?.trim().toLowerCase();
   const limit = Math.min(Math.max(p.limit ?? 5, 1), 10);
@@ -166,18 +189,19 @@ export async function searchRestaurants(db: Queryable, user: User, p: SearchPara
     if (p.min_rating != null && r.rating < p.min_rating) continue;
 
     const travel = travelMinutes(distanceKm(user, r));
-    const hay = `${r.name} ${r.cuisine}`.toLowerCase();
-    const matches: Dish[] = [];
+    const byKind: { dish: Dish[]; restaurant: Dish[] } = { dish: [], restaurant: [] };
     for (const d of cat.dishesByRestaurant.get(r.id) ?? []) {
-      const text = `${d.name.toLowerCase()} ${hay}`;
-      if (!terms.every((t) => text.includes(t))) continue;
+      const kind = matchKind({ terms, numbers }, d, r, cat.dishWords);
+      if (!kind) continue;
       if (p.max_price != null && d.price > p.max_price) continue;
       if (p.max_eta_minutes != null && d.prep_minutes + travel > p.max_eta_minutes) continue;
       if (p.min_spice != null && d.spice_level < p.min_spice) continue;
       if (p.max_spice != null && d.spice_level > p.max_spice) continue;
       if (checkDish(restrictions, d).length) { excludedForProfile++; continue; }
-      matches.push(d);
+      byKind[kind].push(d);
     }
+    // Real dish matches win; a restaurant that only matches by name or cuisine shows its other dishes.
+    const matches = byKind.dish.length ? byKind.dish : byKind.restaurant;
     if (!matches.length) continue;
     if (!r.is_open && !p.include_closed) { closedSkipped++; continue; }
 
@@ -193,7 +217,7 @@ export async function searchRestaurants(db: Queryable, user: User, p: SearchPara
       cheapest_match: Math.min(...matches.map((d) => d.price)),
       matching_dish_count: matches.length,
       top_dishes: matches.slice(0, 3).map((d) => dishView(user, r, d)),
-      _score: r.rating * 10 + Math.min(matches.length, 5) - (r.is_open ? 0 : 100),
+      _score: r.rating * 10 + Math.min(matches.length, 5) + (byKind.dish.length ? 20 : 0) + (namesPlace(r, terms, numbers) ? 40 : 0) - (r.is_open ? 0 : 100),
     });
   }
 

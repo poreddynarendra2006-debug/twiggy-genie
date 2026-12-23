@@ -5,7 +5,7 @@ web/dist/
 .pglite/
 data/raw/
 evals/results/*.json
-!evals/results/latest-summary.json
+!evals/results/latest.json
 *.log
 .DS_Store
 .claude/

@@ -89,6 +89,7 @@ export interface TurnSummary {
   inputTokens: number;
   outputTokens: number;
   gate: Gate['kind'];
+  error?: string; // the turn failed (e.g. model quota); the user saw a friendly message
 }
 
 export interface TurnOptions {
@@ -113,7 +114,7 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
   const done = new Promise<TurnSummary>((res, rej) => { resolveDone = res; rejectDone = rej; });
   done.catch(() => {}); // the HTTP route does not await it
 
-  const usage = { inputTokens: 0, outputTokens: 0 };
+  const usage: { inputTokens: number; outputTokens: number; error?: string } = { inputTokens: 0, outputTokens: 0 };
   const finish = async (messages: UIMessage[]) => {
     try {
       const reply = messages.at(-1);
@@ -209,7 +210,10 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
       originalMessages: history,
       generateMessageId: generateId,
       sendReasoning: false,
-      onError: friendlyError,
+      onError: (e) => {
+        usage.error = String((e as any)?.lastError?.message ?? (e as any)?.message ?? e).slice(0, 200);
+        return friendlyError(e);
+      },
       onEnd: ({ messages: all }: { messages: UIMessage[] }) => finish(all),
     });
     return { stream: keepAlive(stream), done };

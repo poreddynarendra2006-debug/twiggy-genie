@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sanitizeDescription } from '../domain/sanitize';
 import { createDb, migrate, type Db } from './client';
+import { seedDemoUsers } from './demo';
 
 interface RawRestaurant {
   id: string; name: string; city: string; cuisine: string; description: string;
@@ -58,6 +59,7 @@ export async function seed(db: Db) {
 /** Migrate and seed if the catalogue is missing. Cheap to call on every boot. */
 export async function ensureSeeded(db: Db) {
   await migrate(db);
+  await seedDemoUsers(db);
   const { rows } = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM dishes');
   if (rows[0].n < 3000) return seed(db);
   return null;

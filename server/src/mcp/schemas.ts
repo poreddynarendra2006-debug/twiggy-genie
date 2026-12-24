@@ -1,4 +1,8 @@
-/** Output schemas for MCP tools (typed contract, also advertised to clients). */
+/**
+ * Output schemas for MCP tools (typed contract, also advertised to clients).
+ * Register the whole schema, never `.shape`: that drops `looseObject`, and
+ * strict clients then reject any reply with a field not listed here.
+ */
 import { z } from 'zod';
 
 export const dishOut = z.looseObject({
@@ -28,6 +32,7 @@ export const restaurantOut = z.looseObject({
 
 export const searchOut = z.looseObject({
   city: z.string(),
+  applied: z.looseObject({}).describe('The filters, diet and allergens that were used'),
   total_matches: z.number().int(),
   results: z.array(restaurantOut.extend({
     fastest_eta_minutes: z.number().int(),
@@ -37,6 +42,7 @@ export const searchOut = z.looseObject({
   })),
   excluded_dishes_for_your_diet_or_allergens: z.number().int(),
   closed_restaurants_skipped: z.number().int(),
+  note: z.string().optional(),
 });
 
 export const menuOut = z.looseObject({
@@ -61,6 +67,7 @@ export const cartOut = z.looseObject({
   item_count: z.number().int(),
   total: z.number(),
   eta_minutes: z.number().int().nullable(),
+  version: z.number().int().describe('Goes up on every change; a preview is only valid for the version it was made from'),
   problems: z.array(z.string()),
 });
 
@@ -74,6 +81,7 @@ export const previewOut = z.looseObject({
   delivery_address: z.string(),
   required_acknowledgements: z.array(z.enum(['HIGH_VALUE', 'OVER_BUDGET'])),
   warnings: z.array(z.string()),
+  next_step: z.string(),
 });
 
 export const orderOut = z.looseObject({
@@ -84,10 +92,13 @@ export const orderOut = z.looseObject({
   total: z.number(),
   delivery_address: z.string(),
   eta_minutes: z.number().int(),
+  placed_at: z.string(),
   estimated_delivery_at: z.string(),
   can_cancel: z.boolean(),
   timeline: z.array(z.object({ status: z.string(), at: z.string() })),
 });
+
+export const ordersOut = z.looseObject({ orders: z.array(orderOut) });
 
 export const profileOut = z.looseObject({
   profile: z.looseObject({

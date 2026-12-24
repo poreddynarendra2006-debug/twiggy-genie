@@ -6,7 +6,21 @@ Order food from any AI assistant over MCP. Three pieces in one TypeScript servic
 - **Twiggy MCP server**: remote Streamable HTTP at `/mcp`, bearer token per user.
 - **Genie**: Twiggy's own web agent. It is an ordinary MCP client of `/mcp`, using the signed-in user's token.
 
-> Work in progress for India AI Open, Round 2. The full README (live link, test logins, eval results, AI usage log) is completed before submission.
+Built for India AI Open, Round 2. How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+**Live link:** not deployed yet.
+
+## Test logins
+
+Password for all three: `twiggy-demo`
+
+| Email | Profile |
+|---|---|
+| `veg@twiggy.demo` | Vegetarian, peanut allergy, budget ₹500, Bengaluru |
+| `jain@twiggy.demo` | Jain, budget ₹400, Mumbai |
+| `nonveg@twiggy.demo` | Eats everything except shellfish (allergy), budget ₹1,000, Hyderabad |
+
+These accounts are shared, so you may see someone else's chat; "New chat" clears it. Signing up takes a few seconds and needs no email check.
 
 ## Run locally
 
@@ -16,10 +30,19 @@ cp .env.example .env        # add GOOGLE_GENERATIVE_AI_API_KEY; leave DATABASE_U
 npm run build               # build the web app
 npm run dev                 # http://localhost:3000, MCP at http://localhost:3000/mcp
 npm test                    # guardrails, confirmation flow, MCP over HTTP, Genie with a scripted model
+npm run test:pg             # the server tests again, through the Postgres driver used in production
 npm run dev:mock            # http://localhost:3100 with a rule-based stand-in for the LLM (UI work, no key needed)
 ```
 
-The database is migrated and seeded automatically on first boot (120 restaurants, 3,000 dishes).
+Needs Node 22.12 or newer. The database is migrated and seeded automatically on first boot (120 restaurants, 3,000 dishes). All settings are explained in [.env.example](.env.example).
+
+## Deploy
+
+One Render web service ([render.yaml](render.yaml)) and one Neon Postgres database.
+
+1. Create a Neon project in Singapore and copy its connection string.
+2. In Render: New > Blueprint, pick this repo, and enter `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY` when asked.
+3. Optional: have an uptime monitor call `/healthz` every 10 minutes. Render's free plan sleeps after 15 idle minutes, and waking takes about a minute. `/healthz` does not touch the database, so Neon can still sleep.
 
 ## Get a test token
 
@@ -28,6 +51,23 @@ curl -X POST http://localhost:3000/api/eval/token \
   -H 'content-type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # -> {"token":"tg_..."}   use as: Authorization: Bearer tg_...
+```
+
+## Connect an AI assistant
+
+Use the server URL `<site>/mcp` and a token, either from the call above or from **Profile > Create a token** in the app.
+
+**MCP Inspector** (tested with 2.20.0, including a full order):
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+  --header "Authorization: Bearer tg_..." --method tools/call --tool-name search_restaurants --tool-arg query=dosa
+```
+
+**Cursor** (`.cursor/mcp.json`; same protocol, not tested yet):
+
+```json
+{ "mcpServers": { "twiggy": { "url": "http://localhost:3000/mcp", "headers": { "Authorization": "Bearer tg_..." } } } }
 ```
 
 ## MCP tools
@@ -64,10 +104,24 @@ Not run against live Gemini yet.
 |---|---|
 | M1 Auth and profile | Done: sign-up, login, profile, per-user MCP tokens (API and UI) |
 | M2 Commerce API | Done: filters, ETA, carts, lifecycle simulator, closed-restaurant rule |
-| M3 MCP server | Done: typed schemas, bearer auth, confirmation-id flow |
+| M3 MCP server | Done: typed schemas, bearer auth, confirmation-id flow; full order placed from MCP Inspector |
 | M4 Genie agent | Built and tested with a scripted model; not yet run against live Gemini |
 | M5 Guardrails in code | Done in the API, MCP and agent layers |
 | M6 Evals | Script and grader done; live Gemini run pending |
 | G1 Streaming and tool trace | Done |
 | G2 Preference memory | Tool done (`get_profile` returns usuals); not yet checked with live Gemini |
 | G3 Live tracking in chat | Done (SSE) |
+
+## AI usage log
+
+The rules allow AI tools. This is what was used and for what.
+
+| Date | Tool | Used for |
+|---|---|---|
+| 21 Dec | Claude Code (Claude Opus 5.6) | Reading the brief, planning, and writing the commerce API, MCP server, guardrails and tests |
+| 22 Dec | Claude Code | Writing the Genie agent, the web app and their tests; checking the app in a browser |
+| 23 Dec | Claude Code | Writing the eval script and grader; finding and fixing a dish search bug |
+| 24 Dec | Claude Code | Checking hosting limits, hosting fixes, the MCP Inspector test and its output schema fix, and these documents |
+| In the product | Google Gemini (`gemini-3.8-flash`) | The language model behind Genie |
+
+Most of the code was written by Claude Code under my direction. I chose the language model, the stack and the hosting.

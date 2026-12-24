@@ -8,7 +8,8 @@ function num(name: string, fallback: number): number {
 
 export const config = {
   port: num('PORT', 3000),
-  publicUrl: (process.env.PUBLIC_URL || `http://localhost:${num('PORT', 3000)}`).replace(/\/$/, ''),
+  // Render sets RENDER_EXTERNAL_URL itself, so the hosted service needs no PUBLIC_URL.
+  publicUrl: (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${num('PORT', 3000)}`).replace(/\/$/, ''),
   databaseUrl: process.env.DATABASE_URL || '',
   pglitePath: process.env.PGLITE_PATH || './.pglite',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-3.8-flash',

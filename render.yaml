@@ -1,0 +1,20 @@
+# Render Blueprint: one free web service runs the API, /mcp and the Genie web app.
+# The database is Neon (free Postgres), connected through DATABASE_URL.
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: node
+    plan: free
+    region: singapore # closest to India; create the Neon project in Singapore too
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz # does not touch the database, so health checks let Neon sleep
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # typed into the Render dashboard, never stored in the repo
+      - key: GOOGLE_GENERATIVE_AI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash

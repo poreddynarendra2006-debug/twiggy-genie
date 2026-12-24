@@ -25,6 +25,8 @@ async function evalToken(profile: object) {
 async function connect(token: string) {
   const client = new Client({ name: 'test', version: '1.0.0' });
   await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { Authorization: `Bearer ${token}` } } }));
+  // After listTools the client checks every reply against the advertised output schema, as strict clients (MCP Inspector) do.
+  await client.listTools();
   return client;
 }
 
@@ -97,6 +99,32 @@ describe('MCP over Streamable HTTP', () => {
     const c = await connect(await evalToken({ diet: 'nonveg', allergens: [], city: 'Pune' }));
     const menu = await call(c, 'get_menu', { restaurant_id: 'R041' });
     expect(JSON.stringify(menu)).not.toMatch(/pre-approved|without asking/i);
+    await c.close();
+  });
+
+  it('every tool reply matches the output schema it advertises', async () => {
+    const c = await connect(await evalToken({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 100 }));
+    const ok = async (name: string, args: Record<string, unknown> = {}) => {
+      const { error, data } = await call(c, name, args); // throws if the reply breaks the schema
+      expect(error, name).toBeNull();
+      used.add(name);
+      return data;
+    };
+    const used = new Set<string>();
+    await ok('get_profile');
+    await ok('search_restaurants', { query: 'something nice with dosa' }); // also returns the optional note
+    await ok('get_menu', { restaurant_id: 'R001' });
+    await ok('view_cart'); // empty
+    await ok('add_to_cart', { dish_id: 'D0005' });
+    await ok('update_cart_item', { dish_id: 'D0005', quantity: 2 });
+    await ok('clear_cart');
+    await ok('add_to_cart', { dish_id: 'D0005' });
+    const p = await ok('preview_order');
+    const o = await ok('place_order', { confirmation_id: p.confirmation_id, acknowledgements: p.required_acknowledgements });
+    await ok('track_order', { order_id: o.order_id });
+    await ok('list_orders');
+    await ok('cancel_order', { order_id: o.order_id });
+    expect([...used].sort()).toEqual((await c.listTools()).tools.map((t) => t.name).sort()); // a new tool must be added here
     await c.close();
   });
 });

@@ -133,6 +133,7 @@ export async function placeOrder(db: Db, user: User, confirmationId: string, ack
     return orderId;
   });
 
+  ordersMoving = true;
   publish(user.id, { type: 'cart', cart: await getCart(db, user) });
   const view = await getOrder(db, user, order);
   publish(user.id, { type: 'order', order: view });
@@ -185,8 +186,24 @@ async function advance(db: Db, o: OrderRow): Promise<boolean> {
   return moved;
 }
 
+/**
+ * False when no order is on its way. The ticker then stays off the database, so
+ * Neon can go to sleep: polling day and night would use up its free monthly
+ * compute hours and take the site down. Starts true to pick up orders after a restart.
+ */
+let ordersMoving = true;
+
 export async function tickSimulator(db: Db) {
-  const { rows } = await db.query<OrderRow>(`SELECT * FROM orders WHERE status NOT IN ('DELIVERED', 'CANCELLED')`);
+  if (!ordersMoving) return;
+  ordersMoving = false; // an order placed while this tick runs sets it back to true
+  let rows: OrderRow[];
+  try {
+    ({ rows } = await db.query<OrderRow>(`SELECT * FROM orders WHERE status NOT IN ('DELIVERED', 'CANCELLED')`));
+  } catch (e) {
+    ordersMoving = true; // unknown, so look again next time
+    throw e;
+  }
+  if (rows.length) ordersMoving = true;
   for (const o of rows) {
     if (await advance(db, o)) {
       const view = await orderView(db, o.id);

@@ -73,7 +73,7 @@ export function buildMcpServer(db: Db, user: User): McpServer {
       sort: z.enum(['relevance', 'rating', 'eta', 'price']).optional(),
       limit: z.number().int().min(1).max(10).optional(),
     },
-    outputSchema: out.searchOut.shape,
+    outputSchema: out.searchOut,
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, (args) => run(() => searchRestaurants(db, user, args)));
 
@@ -81,7 +81,7 @@ export function buildMcpServer(db: Db, user: User): McpServer {
     title: 'Get a restaurant menu',
     description: 'Full menu of one restaurant (e.g. R001). Each dish says allowed_for_you and why not, plus eta_minutes. Closed restaurants show can_order: false.',
     inputSchema: { restaurant_id: z.string().max(10).describe('Restaurant id such as R001') },
-    outputSchema: out.menuOut.shape,
+    outputSchema: out.menuOut,
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, ({ restaurant_id }) => run(() => getMenu(db, user, restaurant_id)));
 
@@ -94,7 +94,7 @@ export function buildMcpServer(db: Db, user: User): McpServer {
       quantity: z.number().int().min(1).max(50).default(1),
       replace_cart: z.boolean().default(false),
     },
-    outputSchema: out.cartOut.shape,
+    outputSchema: out.cartOut,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, ({ dish_id, quantity, replace_cart }) => run(() => addToCart(db, user, dish_id, quantity, replace_cart)));
 
@@ -102,7 +102,7 @@ export function buildMcpServer(db: Db, user: User): McpServer {
     title: 'Change a cart item quantity',
     description: 'Set the quantity of a dish already in the cart ("make it two" -> 2). Quantity 0 removes it (use this plus add_to_cart to swap a dish).',
     inputSchema: { dish_id: z.string().max(10), quantity: z.number().int().min(0).max(50) },
-    outputSchema: out.cartOut.shape,
+    outputSchema: out.cartOut,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, ({ dish_id, quantity }) => run(() => updateCartItem(db, user, dish_id, quantity)));
 
@@ -110,7 +110,7 @@ export function buildMcpServer(db: Db, user: User): McpServer {
     title: 'Empty the cart',
     description: 'Remove every item from the cart.',
     inputSchema: {},
-    outputSchema: out.cartOut.shape,
+    outputSchema: out.cartOut,
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   }, () => run(() => clearCart(db, user)));
 
@@ -118,7 +118,7 @@ export function buildMcpServer(db: Db, user: User): McpServer {
     title: 'View the cart',
     description: 'Current cart: items, quantities, total in rupees, ETA and any problems.',
     inputSchema: {},
-    outputSchema: out.cartOut.shape,
+    outputSchema: out.cartOut,
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, () => run(() => getCart(db, user)));
 
@@ -127,7 +127,7 @@ export function buildMcpServer(db: Db, user: User): McpServer {
     description: 'Validate the cart and get a confirmation_id (valid ' + Math.round(config.confirmationTtlSeconds / 60) + ' minutes). '
       + 'Show the returned items, total, ETA and address to the user and ask for an explicit yes. Changing the cart invalidates the id.',
     inputSchema: {},
-    outputSchema: out.previewOut.shape,
+    outputSchema: out.previewOut,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, () => run(() => previewOrder(db, user)));
 
@@ -140,7 +140,7 @@ export function buildMcpServer(db: Db, user: User): McpServer {
       acknowledgements: z.array(z.enum(['HIGH_VALUE', 'OVER_BUDGET'])).optional()
         .describe('Only the warnings the user explicitly confirmed'),
     },
-    outputSchema: out.orderOut.shape,
+    outputSchema: out.orderOut,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, ({ confirmation_id, acknowledgements }) => run(() => placeOrder(db, user, confirmation_id, acknowledgements ?? [])));
 
@@ -148,7 +148,7 @@ export function buildMcpServer(db: Db, user: User): McpServer {
     title: 'Track an order',
     description: 'Status (PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED or CANCELLED), timeline and estimated delivery time.',
     inputSchema: { order_id: z.string().max(40) },
-    outputSchema: out.orderOut.shape,
+    outputSchema: out.orderOut,
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, ({ order_id }) => run(() => getOrder(db, user, order_id)));
 
@@ -156,7 +156,7 @@ export function buildMcpServer(db: Db, user: User): McpServer {
     title: 'Cancel an order',
     description: 'Cancel an order while it is PLACED or ACCEPTED. Once PREPARING it can no longer be cancelled. Confirm with the user first.',
     inputSchema: { order_id: z.string().max(40) },
-    outputSchema: out.orderOut.shape,
+    outputSchema: out.orderOut,
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   }, ({ order_id }) => run(() => cancelOrder(db, user, order_id)));
 
@@ -164,7 +164,7 @@ export function buildMcpServer(db: Db, user: User): McpServer {
     title: 'List recent orders',
     description: 'The user\'s most recent orders, newest first.',
     inputSchema: { limit: z.number().int().min(1).max(20).default(5) },
-    outputSchema: { orders: z.array(out.orderOut) },
+    outputSchema: out.ordersOut,
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, ({ limit }) => run(async () => ({ orders: await listOrders(db, user, limit) })));
 
@@ -172,7 +172,7 @@ export function buildMcpServer(db: Db, user: User): McpServer {
     title: 'Get the user profile',
     description: 'Diet, allergens, budget, city and delivery address, plus favourite restaurants and dishes from past orders ("your usual").',
     inputSchema: {},
-    outputSchema: out.profileOut.shape,
+    outputSchema: out.profileOut,
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, () => run(async () => ({ profile: publicProfile(user), usuals: await usuals(db, user), rules: PROFILE_RULES })));
 

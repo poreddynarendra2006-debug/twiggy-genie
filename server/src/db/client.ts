@@ -24,22 +24,29 @@ function fromPool(url: string): Db {
   const pool = new pg.Pool({
     connectionString: url,
     max: 10,
-    ssl: url.includes('localhost') ? undefined : { rejectUnauthorized: false },
+    ssl: /@(localhost|127\.0\.0\.1)[:/]/.test(url) ? undefined : { rejectUnauthorized: true },
+    connectionTimeoutMillis: 15_000, // a sleeping Neon database needs a moment to wake
+    idleTimeoutMillis: 30_000,
   });
+  // Neon closes idle connections when it sleeps. Without this listener, that
+  // 'error' event would crash the whole process; the pool replaces the connection itself.
+  pool.on('error', (e) => console.warn('[db] idle connection closed:', e.message));
   return {
     query: (sql, params) => pool.query(sql, params as any[]) as any,
     async tx(fn) {
       const client = await pool.connect();
+      let broken: Error | undefined;
       try {
         await client.query('BEGIN');
         const out = await fn({ query: (s, p) => client.query(s, p as any[]) as any });
         await client.query('COMMIT');
         return out;
       } catch (err) {
-        await client.query('ROLLBACK');
+        // If ROLLBACK fails the connection is dead: drop it, and report the original error.
+        await client.query('ROLLBACK').catch((e) => { broken = e; });
         throw err;
       } finally {
-        client.release();
+        client.release(broken);
       }
     },
     close: () => pool.end(),

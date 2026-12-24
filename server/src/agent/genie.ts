@@ -199,6 +199,11 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
         gate.kind === 'open' && stepNumber === 0
           ? { toolChoice: { type: 'tool', toolName: 'place_order' } } // consent given: placing is not left to the model's mood
           : { toolChoice: 'auto', activeTools: Object.keys(safeTools) }, // ... and it can happen at most once
+      // Only a failed model call ends the turn. A wrong tool name or argument also reaches friendlyError
+      // below, but the model sees that error and can correct itself in the next step.
+      onError: ({ error: e }) => {
+        usage.error = String((e as any)?.lastError?.message ?? (e as any)?.message ?? e).slice(0, 200);
+      },
       onEnd: async ({ usage: u }) => {
         usage.inputTokens = u.inputTokens ?? 0;
         usage.outputTokens = u.outputTokens ?? 0;
@@ -210,10 +215,7 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
       originalMessages: history,
       generateMessageId: generateId,
       sendReasoning: false,
-      onError: (e) => {
-        usage.error = String((e as any)?.lastError?.message ?? (e as any)?.message ?? e).slice(0, 200);
-        return friendlyError(e);
-      },
+      onError: friendlyError,
       onEnd: ({ messages: all }: { messages: UIMessage[] }) => finish(all),
     });
     return { stream: keepAlive(stream), done };

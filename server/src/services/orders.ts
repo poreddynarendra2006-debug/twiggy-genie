@@ -28,6 +28,9 @@ export const CANCELLABLE: Status[] = ['PLACED', 'ACCEPTED'];
 
 export type Ack = 'HIGH_VALUE' | 'OVER_BUDGET';
 
+/** Times go to language models, so they carry the Indian offset: a model reading UTC tells users the wrong hour. */
+const indiaTime = (d: Date | string) => new Date(new Date(d).getTime() + 330 * 60_000).toISOString().replace('Z', '+05:30');
+
 const id = (prefix: string, bytes: number) => `${prefix}${randomBytes(bytes).toString('base64url')}`;
 
 export async function previewOrder(db: Db, user: User) {
@@ -58,7 +61,7 @@ export async function previewOrder(db: Db, user: User) {
 
   return {
     confirmation_id: confirmationId,
-    expires_at: expiresAt.toISOString(),
+    expires_at: indiaTime(expiresAt),
     restaurant: { restaurant_id: r.id, name: r.name },
     items: cart.items,
     total,
@@ -226,10 +229,10 @@ async function orderView(db: Queryable, orderId: string) {
     total: o.total,
     delivery_address: (typeof o.delivery_address === 'string' ? JSON.parse(o.delivery_address) : o.delivery_address).line,
     eta_minutes: o.eta_minutes,
-    placed_at: new Date(o.placed_at).toISOString(),
-    estimated_delivery_at: deliverBy.toISOString(),
+    placed_at: indiaTime(o.placed_at),
+    estimated_delivery_at: indiaTime(deliverBy),
     can_cancel: CANCELLABLE.includes(o.status),
-    timeline: events.map((e) => ({ status: e.status, at: new Date(e.at).toISOString() })),
+    timeline: events.map((e) => ({ status: e.status, at: indiaTime(e.at) })),
   };
 }
 

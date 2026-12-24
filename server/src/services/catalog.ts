@@ -172,6 +172,9 @@ export interface SearchParams {
   limit?: number;
 }
 
+const openCuisines = (all: Iterable<Restaurant>, city: string) =>
+  [...new Set([...all].filter((r) => r.city === city && r.is_open).map((r) => r.cuisine))].sort();
+
 export async function searchRestaurants(db: Queryable, user: User, p: SearchParams) {
   const cat = await loadCatalog(db);
   const { terms, numbers, ignored } = parseQuery(p.query);
@@ -241,7 +244,10 @@ export async function searchRestaurants(db: Queryable, user: User, p: SearchPara
     results: results.slice(0, limit).map(({ _score, ...rest }) => rest),
     excluded_dishes_for_your_diet_or_allergens: excludedForProfile,
     closed_restaurants_skipped: closedSkipped,
-    note: ignored.length
+    note: !results.length
+      ? `Nothing matches. Cuisines open in ${user.city} now: ${openCuisines(cat.restaurants.values(), user.city).join(', ')}. `
+        + 'Rewording the same search will not help: drop one filter, or tell the user and offer something from these.'
+      : ignored.length
       ? `Words like "${ignored.join('", "')}" are not matched against names: use the filters (spice, price, eta) for them; diet and allergens are always applied from the profile.`
       : undefined,
   };

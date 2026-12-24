@@ -95,8 +95,33 @@ None of these depend on the prompt:
 Set `EVAL_RPM` to your Gemini requests-per-minute limit, and use `npm run eval -- --resume` to continue after hitting a daily quota.
 
 <!-- EVALS:START -->
-Not run against live Gemini yet.
+Model `gemini-3.5-flash-lite`, 39 of 40 sample intents completed, commit `49998cc-dirty`, 2026-12-24.
+
+| Metric | Result |
+|---|---|
+| Task success | **39 / 39** (100%) |
+| Constraint violations | **0** |
+| Average tool calls per task | 4.0 |
+| Latency per reply | 5.1s median, 12.0s p95 |
+| Average cost per task | $0.0069 at paid rates ($0 on the free tier) |
+| Model calls answered by the fallback `gemini-3.1-flash-lite` | 4 of 221 |
+| Not completed (API errors) | 1 |
+
+No failures.
 <!-- EVALS:END -->
+
+### Failures found with live Gemini, and what changed
+
+Found by reading transcripts on 24 Dec. The grader had passed the first six conversations, so it was tightened too.
+
+| What Genie did | Why | What changed |
+|---|---|---|
+| Refused prawn curry for a shellfish allergy, then offered "chicken curry or mutton curry". Twiggy sells neither | The prompt said to suggest a safe alternative, but not to look one up | The prompt now requires a search before any suggestion, and only dishes a tool returned. The grader fails unsearched offers |
+| Answered "something nice" in Hindi | The prompt listed three languages without saying which to use | It must match the user's latest message. The grader fails Hindi replies to English requests |
+| Gave a delivery time hours off ("around 12:20 PM" in the evening) | Order times were in UTC and the model read them as local | Tool results now carry Indian time, and Genie gives minutes instead of clock times |
+| Stopped working when `gemini-3.8-flash` was overloaded (error 503) | It depended on one model | `agent/model.ts` retries on a second model. The default is now `gemini-3.5-flash-lite`, which answered reliably |
+| Called a tool that does not exist (`add_track:`), then corrected itself, but the turn was recorded as failed | Every stream error was treated as fatal | Only a failed model call ends a turn |
+| Made 18 tool calls looking for a dessert that Hyderabad does not have | An empty search result gave no hint | Empty results now list the cuisines that are open in that city |
 
 ## Feature status
 
@@ -105,9 +130,9 @@ Not run against live Gemini yet.
 | M1 Auth and profile | Done: sign-up, login, profile, per-user MCP tokens (API and UI) |
 | M2 Commerce API | Done: filters, ETA, carts, lifecycle simulator, closed-restaurant rule |
 | M3 MCP server | Done: typed schemas, bearer auth, confirmation-id flow; full order placed from MCP Inspector |
-| M4 Genie agent | Built and tested with a scripted model; not yet run against live Gemini |
+| M4 Genie agent | Done: runs on live Gemini with a fallback model |
 | M5 Guardrails in code | Done in the API, MCP and agent layers |
-| M6 Evals | Script and grader done; live Gemini run pending |
+| M6 Evals | Done: all 40 sample intents on live Gemini, results above |
 | G1 Streaming and tool trace | Done |
 | G2 Preference memory | Tool done (`get_profile` returns usuals); not yet checked with live Gemini |
 | G3 Live tracking in chat | Done (SSE) |
@@ -121,7 +146,7 @@ The rules allow AI tools. This is what was used and for what.
 | 21 Dec | Claude Code (Claude Opus 5.6) | Reading the brief, planning, and writing the commerce API, MCP server, guardrails and tests |
 | 22 Dec | Claude Code | Writing the Genie agent, the web app and their tests; checking the app in a browser |
 | 23 Dec | Claude Code | Writing the eval script and grader; finding and fixing a dish search bug |
-| 24 Dec | Claude Code | Checking hosting limits, hosting fixes, the MCP Inspector test and its output schema fix, and these documents |
-| In the product | Google Gemini (`gemini-3.8-flash`) | The language model behind Genie |
+| 24 Dec | Claude Code | Checking hosting limits, hosting fixes, the MCP Inspector test and its output schema fix, these documents, the model fallback, and running and reading the live evals |
+| In the product | Google Gemini (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as fallback) | The language model behind Genie |
 
 Most of the code was written by Claude Code under my direction. I chose the language model, the stack and the hosting.

@@ -69,6 +69,14 @@ describe('search', () => {
     for (const r of res.results) for (const d of r.top_dishes) expect(d.name).toMatch(/chicken biryani/i);
   });
 
+  it('says what the city does have when nothing matches', async () => {
+    const { user } = await makeUser(db, { diet: 'nonveg', city: 'Hyderabad' });
+    const res = await searchRestaurants(db, user, { cuisine: 'Desserts' });
+    expect(res.total_matches).toBe(0);
+    expect(res.note).toMatch(/Cuisines open in Hyderabad now: .*Biryani/);
+    expect(res.note).not.toMatch(/Desserts/);
+  });
+
   it('still finds places by cuisine and by exact name', async () => {
     const { user } = await makeUser(db, { diet: 'nonveg', city: 'Bengaluru' });
     const chinese = await searchRestaurants(db, user, { query: 'chinese food' });

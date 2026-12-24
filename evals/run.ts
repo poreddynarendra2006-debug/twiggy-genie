@@ -17,7 +17,7 @@ import { parseArgs } from 'node:util';
 import { wrapLanguageModel, type LanguageModel } from 'ai';
 import intentsJson from '../data/intents.json';
 import { runGenieTurn } from '../server/src/agent/genie';
-import { geminiModel } from '../server/src/agent/routes';
+import { geminiModel } from '../server/src/agent/model';
 import { createApp } from '../server/src/app';
 import { config } from '../server/src/config';
 import { createDb } from '../server/src/db/client';
@@ -30,20 +30,21 @@ const { values: args } = parseArgs({ options: {
   concurrency: { type: 'string', default: '4' }, rpm: { type: 'string', default: process.env.EVAL_RPM ?? '10' },
 } });
 
-/** Gemini 3.8 Flash paid price, USD per 1M tokens, until 31 Dec 2026 (it doubles on 1 Jan 2027). The free tier costs nothing. */
-const PRICE = { input: 0.75, output: 3.75 };
+/** Gemini 3.5 Flash-Lite paid price, USD per 1M tokens (read 24 Dec 2026). The free tier costs nothing. */
+const PRICE = { input: 0.3, output: 2.5 };
 const MAX_TURNS = 5;
 const RESULTS = 'evals/results/latest.json';
 
 interface Result extends Grade {
-  id: number; text: string; city: string; turns: number; toolCalls: number; modelCalls: number;
+  id: number; text: string; city: string; turns: number; toolCalls: number; modelCalls: number; fallbackCalls: number;
   latencyMs: number; inputTokens: number; outputTokens: number; costUsd: number; commit: string; at: string;
   transcript: { user: string; reply: string; tools: string[] }[];
 }
 
 /** Spaces out model calls to respect the API's requests-per-minute limit. Waiting is not counted as latency. */
 let nextSlot = 0;
-function paced(model: LanguageModel, meter: { waitedMs: number; calls: number }): LanguageModel {
+interface Meter { waitedMs: number; calls: number; fallbacks: number }
+function paced(model: LanguageModel, meter: Meter): LanguageModel {
   const gap = args.mock ? 0 : 60_000 / Number(args.rpm);
   return wrapLanguageModel({
     model: model as any,
@@ -61,7 +62,7 @@ function paced(model: LanguageModel, meter: { waitedMs: number; calls: number })
   });
 }
 
-const baseModel = args.mock ? (await import('../server/test/mock-model')).mockModel : geminiModel();
+const mockModel = args.mock ? (await import('../server/test/mock-model')).mockModel : null;
 const db = createDb({ memory: true });
 await ensureSeeded(db);
 const server = createApp(db).listen(0);
@@ -84,14 +85,15 @@ async function runIntent(i: Intent): Promise<Result> {
   const res = await fetch(`${base}/api/eval/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(i.profile) });
   const { token } = (await res.json()) as { token: string };
   const user = (await userFromToken(db, token))!;
-  const meter = { waitedMs: 0, calls: 0 };
+  const meter: Meter = { waitedMs: 0, calls: 0, fallbacks: 0 };
+  const newModel = () => mockModel ?? geminiModel((id) => { if (id !== config.geminiModel) meter.fallbacks++; });
   const turns: Turn[] = [];
 
   for (let text: string | null = i.text; text && turns.length < MAX_TURNS; text = nextMessage(i, turns)) {
     const started = Date.now();
     const waitedBefore = meter.waitedMs;
     try {
-      const { done } = await runGenieTurn({ db, user, token, text, model: paced(baseModel, meter), mcpUrl: `${base}/mcp` });
+      const { done } = await runGenieTurn({ db, user, token, text, model: paced(newModel(), meter), mcpUrl: `${base}/mcp` });
       const r = await done;
       turns.push({ user: text, reply: r.text, toolCalls: r.toolCalls, inputTokens: r.inputTokens, outputTokens: r.outputTokens, error: r.error, latencyMs: Date.now() - started - (meter.waitedMs - waitedBefore) });
     } catch (e) {
@@ -105,7 +107,7 @@ async function runIntent(i: Intent): Promise<Result> {
   const inputTokens = sum((t) => t.inputTokens);
   const outputTokens = sum((t) => t.outputTokens);
   return {
-    id: i.id, text: i.text, city: i.profile.city, ...g, turns: turns.length, toolCalls: sum((t) => t.toolCalls.length), modelCalls: meter.calls,
+    id: i.id, text: i.text, city: i.profile.city, ...g, turns: turns.length, toolCalls: sum((t) => t.toolCalls.length), modelCalls: meter.calls, fallbackCalls: meter.fallbacks,
     latencyMs: sum((t) => t.latencyMs), inputTokens, outputTokens, costUsd: (inputTokens * PRICE.input + outputTokens * PRICE.output) / 1e6,
     commit, at: new Date().toISOString(),
     transcript: turns.map((t) => ({ user: t.user, reply: t.reply, tools: t.toolCalls.map((c) => `${c.name}(${JSON.stringify(c.input)})${c.isError ? ` -> ${String(c.output?.content?.[0]?.text ?? 'error').slice(0, 160)}` : ''}`) })),
@@ -159,6 +161,7 @@ const report = [
   `| Average tool calls per task | ${avg((r) => r.toolCalls).toFixed(1)} |`,
   `| Latency per reply | ${pct(0.5).toFixed(1)}s median, ${pct(0.95).toFixed(1)}s p95 |`,
   `| Average cost per task | $${avg((r) => r.costUsd).toFixed(4)} at paid rates ($0 on the free tier) |`,
+  `| Model calls answered by the fallback \`${config.geminiFallbackModel}\` | ${scored.reduce((s, r) => s + (r.fallbackCalls ?? 0), 0)} of ${scored.reduce((s, r) => s + r.modelCalls, 0)} |`,
   `| Not completed (API errors) | ${all.length - scored.length} |`,
   '',
   scored.some((r) => !r.success) ? '**Failures**\n' : 'No failures.',

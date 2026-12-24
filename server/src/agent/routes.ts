@@ -1,20 +1,13 @@
-import { createGoogle } from '@ai-sdk/google';
 import { pipeUIMessageStreamToResponse, type LanguageModel } from 'ai';
 import type { Express, RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
-import { config } from '../config';
 import type { Db } from '../db/client';
 import { AppError } from '../domain/errors';
 import { loadChat, resetChat, runGenieTurn } from './genie';
+import { geminiModel } from './model';
 
-export function geminiModel(): LanguageModel {
-  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-  if (!apiKey) throw new AppError('NO_MODEL', 'Genie is not configured: set GOOGLE_GENERATIVE_AI_API_KEY on the server.', 503);
-  return createGoogle({ apiKey })(config.geminiModel);
-}
-
-export function mountChat(db: Db, getModel: () => LanguageModel = geminiModel) {
+export function mountChat(db: Db, getModel: () => LanguageModel = () => geminiModel()) {
   return (app: Express, requireUser: RequestHandler) => {
     const busy = new Set<string>(); // one turn at a time per user
     const limiter = rateLimit({ windowMs: 60_000, limit: 20, keyGenerator: (req) => req.user!.id, standardHeaders: 'draft-8', legacyHeaders: false,

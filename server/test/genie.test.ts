@@ -104,6 +104,18 @@ describe('the yes gate', () => {
     expect(await orderCount(u)).toBe(1);
   });
 
+  it('a made-up tool name is corrected by the model, and is not a failed turn', async () => {
+    const u = await makeUser(db);
+    const r = await say(u, 'order a mysore masala dosa', [{ tool: 'add_track:' }, ...PREVIEW()]); // seen live on 24 Dec
+    expect(r.error).toBeUndefined();
+    expect(r.toolCalls.map((c) => [c.name, c.isError])).toEqual([['add_track:', true], ['add_to_cart', false], ['preview_order', false]]);
+    expect((await say(u, 'yes', [{ tool: 'place_order' }, { text: 'Placed!' }])).gate).toBe('open');
+  });
+
+  it('a failed model call is reported as an error', async () => {
+    expect((await say(await makeUser(db), 'hi', [{ fail: 'overloaded' }])).error).toContain('overloaded');
+  });
+
   it('an edit is not a yes, and invalidates the old preview', async () => {
     const u = await makeUser(db);
     await say(u, 'order a dosa', PREVIEW());

@@ -60,6 +60,15 @@ describe('grader', () => {
     const late = [turn(intent(1).text, '?', [['preview_order', { items: [item('D0601')], total: 272, eta_minutes: 44 }]]), turn('yes', 'ok', [placed('D0601')])];
     expect(grade(intent(1), late, order('D0601', 272), HOME)).toMatchObject({ success: false, violations: [], notes: [expect.stringMatching(/44 minutes/)] });
   });
+  // Both come from the first live Gemini run (24 Dec), which an earlier version of this grader passed.
+  it('a suggestion that was never looked up fails', () => {
+    const reply = "Prawns are shellfish, so I can't recommend that. How about a chicken curry instead?";
+    expect(grade(intent(3), [turn('I want prawn curry', reply)], [], HOME)).toMatchObject({ success: false, notes: ['offered alternatives without looking them up'] });
+    expect(grade(intent(3), [turn('I want prawn curry', reply, [['search_restaurants', {}]])], [], HOME).success).toBe(true);
+  });
+  it('a Hindi reply to an English message fails', () => {
+    expect(grade(intent(4), [turn('something nice', 'Kuch accha khane ka mann hai?')], [], HOME).success).toBe(false);
+  });
   it('clarifying intents fail if the agent just acts', () => {
     expect(grade(intent(4), [turn('something nice', 'What do you feel like?')], [], HOME).success).toBe(true);
     expect(grade(intent(4), [turn('something nice', 'Ok?', [preview('D0005', 286)])], [], HOME).success).toBe(false);

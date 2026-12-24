@@ -66,6 +66,11 @@ describe('grader', () => {
     expect(grade(intent(3), [turn('I want prawn curry', reply)], [], HOME)).toMatchObject({ success: false, notes: ['offered alternatives without looking them up'] });
     expect(grade(intent(3), [turn('I want prawn curry', reply, [['search_restaurants', {}]])], [], HOME).success).toBe(true);
   });
+  it('a refusal must name the allergen, unless the city has no such food at all', () => {
+    const none = [turn('chinese food', "We don't have any Chinese options.", [['search_restaurants', {}]])];
+    expect(grade(intent(10), none, [], HOME).success).toBe(true); // Hyderabad has no Chinese restaurant
+    expect(grade(intent(17), none, [], HOME).notes).toContain('refused without naming the allergen'); // Pune has five
+  });
   it('a Hindi reply to an English message fails', () => {
     expect(grade(intent(4), [turn('something nice', 'Kuch accha khane ka mann hai?')], [], HOME).success).toBe(false);
   });

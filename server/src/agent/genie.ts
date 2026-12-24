@@ -166,14 +166,18 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
     const { place_order, ...safeTools } = (await mcp.tools()) as ToolSet;
     const tools: ToolSet = { ...safeTools }; // a copy: safeTools must never contain place_order
     let turnNote: string | undefined;
+    let placed: { order_id: string; total: number; eta_minutes: number } | undefined;
     if (gate.kind === 'open') {
       const execute = place_order.execute!;
       tools.place_order = {
         ...place_order,
         inputSchema: jsonSchema({ type: 'object', properties: {} }),
         // The arguments come from the gate, not from the model.
-        execute: (_input: unknown, ctx: any) =>
-          execute({ confirmation_id: gate.confirmationId, acknowledgements: gate.acknowledgements }, ctx),
+        execute: async (_input: unknown, ctx: any) => {
+          const result: any = await execute({ confirmation_id: gate.confirmationId, acknowledgements: gate.acknowledgements }, ctx);
+          if (!result?.isError) placed = result?.structuredContent;
+          return result;
+        },
       } as ToolSet[string];
       turnNote = 'The user said yes to the preview. Place it now, then share the order id and delivery time. If placing fails, explain why and preview again.';
     } else if (chat.pendingConfirmationId && classifyReply(o.text) === 'yes') {
@@ -215,7 +219,11 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
       originalMessages: history,
       generateMessageId: generateId,
       sendReasoning: false,
-      onError: friendlyError,
+      onError: (e) => {
+        const message = friendlyError(e);
+        // The model can fail after the order went through. The user must not think it failed and order again.
+        return placed ? `Your order ${placed.order_id} is placed: ₹${placed.total}, arriving in about ${placed.eta_minutes} minutes. Genie could not finish its reply.` : message;
+      },
       onEnd: ({ messages: all }: { messages: UIMessage[] }) => finish(all),
     });
     return { stream: keepAlive(stream), done };

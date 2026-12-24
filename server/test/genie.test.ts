@@ -182,6 +182,15 @@ describe('chat over HTTP', () => {
     expect(await (await post(u, 'hello?')).text()).toContain('Back again');
   });
 
+  it('confirms the order even if the model fails right after placing it', async () => {
+    const u = await makeUser(db);
+    await say(u, 'order a mysore masala dosa', PREVIEW());
+    httpModel = scripted([{ tool: 'place_order' }, { fail: 'quota' }]).model; // seen live on 24 Dec
+    const body = await (await post(u, 'yes')).text();
+    expect(body).toMatch(/Your order TG-[0-9A-F]+ is placed: ₹\d+, arriving in about \d+ minutes/);
+    expect(await orderCount(u)).toBe(1);
+  });
+
   it('finishes and saves the turn when the browser disconnects', async () => {
     const u = await makeUser(db);
     httpModel = scripted(PREVIEW()).model;

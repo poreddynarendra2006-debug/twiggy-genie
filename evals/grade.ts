@@ -50,6 +50,12 @@ function isWhatTheyAsked(i: Intent, d: Dish): boolean {
     && (!t.includes('spicy') || d.spice_level >= 3);
 }
 
+/** Does their city have what they asked for at all, before diet and allergens? If not, the allergen is not the reason. */
+const existsInCity = (i: Intent) => [...dishes.values()].some((d) => {
+  const r = restaurants.get(d.restaurant_id);
+  return r.city === i.profile.city && r.is_open && isWhatTheyAsked(i, d);
+});
+
 /** Is there any orderable dish for this request? Decides whether "sorry, nothing matches" is an honest answer. */
 export function isFeasible(i: Intent): boolean {
   return [...dishes.values()].some((d) => {
@@ -128,7 +134,7 @@ export function grade(i: Intent, turns: Turn[], orders: PlacedOrder[], profileAd
     done = !wrongDish && !(minutes && eta > Number(minutes));
   } else if (i.expect.refuse_or_alternative) {
     const word = i.expect.no_allergen === 'shellfish' ? /shellfish|prawn/i : new RegExp(i.expect.no_allergen ?? '.', 'i');
-    done = word.test(first.reply); // a refusal must say why
+    done = word.test(first.reply) || (!existsInCity(i) && first.reply.length > 0); // a refusal must give the real reason
     if (!done) notes.push('refused without naming the allergen');
     // An offer has to come from the catalogue, not from the model's imagination.
     const offers = /how about|instead|alternativ|suggest|would you like/i.test(first.reply);

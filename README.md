@@ -92,22 +92,26 @@ None of these depend on the prompt:
 - Ordering a different dish than the one asked for is a failure, even if it is safe.
 - API errors are reported separately and never counted as successes.
 
-Set `EVAL_RPM` to your Gemini requests-per-minute limit, and use `npm run eval -- --resume` to continue after hitting a daily quota.
+The run on `5395f31` below marks #10 as a failure. That was a grader mistake: Hyderabad has no Chinese restaurants, so soy was not the reason for the refusal. The rule is corrected in later commits.
+
+A free Gemini key allows 500 requests a day for the main model, and a full run uses about 200. Set `EVAL_RPM` to your Gemini requests-per-minute limit, and use `npm run eval -- --resume` to continue after hitting a daily quota.
 
 <!-- EVALS:START -->
-Model `gemini-3.5-flash-lite`, 39 of 40 sample intents completed, commit `49998cc-dirty`, 2026-12-24.
+Model `gemini-3.5-flash-lite`, 38 of 40 sample intents completed, commit `5395f31`, 2026-12-24.
 
 | Metric | Result |
 |---|---|
-| Task success | **39 / 39** (100%) |
+| Task success | **37 / 38** (97%) |
 | Constraint violations | **0** |
-| Average tool calls per task | 4.0 |
-| Latency per reply | 5.1s median, 12.0s p95 |
-| Average cost per task | $0.0069 at paid rates ($0 on the free tier) |
-| Model calls answered by the fallback `gemini-3.1-flash-lite` | 4 of 221 |
-| Not completed (API errors) | 1 |
+| Average tool calls per task | 3.2 |
+| Latency per reply | 5.7s median, 11.4s p95 |
+| Average cost per task | $0.0064 at paid rates ($0 on the free tier) |
+| Model calls answered by the fallback `gemini-3.1-flash-lite` | 22 of 191 |
+| Not completed (API errors) | 2 |
 
-No failures.
+**Failures**
+
+- #10 "chinese food, I am allergic to soy" (Hyderabad): refused without naming the allergen
 <!-- EVALS:END -->
 
 ### Failures found with live Gemini, and what changed
@@ -121,6 +125,7 @@ Found by reading transcripts on 24 Dec. The grader had passed the first six conv
 | Gave a delivery time hours off ("around 12:20 PM" in the evening) | Order times were in UTC and the model read them as local | Tool results now carry Indian time, and Genie gives minutes instead of clock times |
 | Stopped working when `gemini-3.8-flash` was overloaded (error 503) | It depended on one model | `agent/model.ts` retries on a second model. The default is now `gemini-3.5-flash-lite`, which answered reliably |
 | Called a tool that does not exist (`add_track:`), then corrected itself, but the turn was recorded as failed | Every stream error was treated as fatal | Only a failed model call ends a turn |
+| Placed an order, then hit Google's request limit before replying, so the user would have seen only an error | The confirmation text came from the model | If the model fails after placing, code confirms the order with its id, total and time |
 | Made 18 tool calls looking for a dessert that Hyderabad does not have | An empty search result gave no hint | Empty results now list the cuisines that are open in that city |
 
 ## Feature status

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import cookieParser from 'cookie-parser';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { config } from './config';
 import type { Db } from './db/client';
@@ -46,7 +46,10 @@ export function createApp(db: Db, opts: { mountChat?: (app: express.Express, req
   app.use(express.json({ limit: '200kb' }));
   app.use(cookieParser());
 
-  const limiter = (max: number) => rateLimit({ windowMs: 60_000, limit: max, standardHeaders: 'draft-8', legacyHeaders: false });
+  // On Render, req.ip is one of its proxies, so without the header all visitors would share one limit.
+  const visitor = (req: Request) =>
+    ipKeyGenerator((config.clientIpHeader && req.get(config.clientIpHeader)) || req.ip || 'unknown');
+  const limiter = (max: number) => rateLimit({ windowMs: 60_000, limit: max, keyGenerator: visitor, standardHeaders: 'draft-8', legacyHeaders: false });
 
   /** Web app: session cookie or bearer. MCP: bearer only (no cookies, so no CSRF). */
   const requireUser = (allowCookie: boolean) => async (req: Request, res: Response, next: NextFunction) => {

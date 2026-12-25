@@ -8,7 +8,7 @@ Order food from any AI assistant over MCP. Three pieces in one TypeScript servic
 
 Built for India AI Open, Round 2. How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**Live link:** not deployed yet.
+**Live link:** https://twiggy-genie-en3v.onrender.com (MCP server: `https://twiggy-genie-en3v.onrender.com/mcp`). It runs on a free plan that sleeps when idle, so the first visit may take about a minute.
 
 ## Test logins
 
@@ -47,7 +47,7 @@ One Render web service ([render.yaml](render.yaml)) and one Neon Postgres databa
 ## Get a test token
 
 ```bash
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://twiggy-genie-en3v.onrender.com/api/eval/token \
   -H 'content-type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # -> {"token":"tg_..."}   use as: Authorization: Bearer tg_...
@@ -55,19 +55,19 @@ curl -X POST http://localhost:3000/api/eval/token \
 
 ## Connect an AI assistant
 
-Use the server URL `<site>/mcp` and a token, either from the call above or from **Profile > Create a token** in the app.
+Use the server URL `https://twiggy-genie-en3v.onrender.com/mcp` and a token, either from the call above or from **Profile > Create a token** in the app.
 
 **MCP Inspector** (tested with 2.20.0, including a full order):
 
 ```bash
-npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-en3v.onrender.com/mcp --transport http \
   --header "Authorization: Bearer tg_..." --method tools/call --tool-name search_restaurants --tool-arg query=dosa
 ```
 
 **Cursor** (`.cursor/mcp.json`; same protocol, not tested yet):
 
 ```json
-{ "mcpServers": { "twiggy": { "url": "http://localhost:3000/mcp", "headers": { "Authorization": "Bearer tg_..." } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-en3v.onrender.com/mcp", "headers": { "Authorization": "Bearer tg_..." } } } }
 ```
 
 ## MCP tools
@@ -128,6 +128,14 @@ Found by reading transcripts on 24 Dec. The grader had passed the first six conv
 | Placed an order, then hit Google's request limit before replying, so the user would have seen only an error | The confirmation text came from the model | If the model fails after placing, code confirms the order with its id, total and time |
 | Made 18 tool calls looking for a dessert that Hyderabad does not have | An empty search result gave no hint | Empty results now list the cuisines that are open in that city |
 
+Found on 25 Dec by testing the deployed site:
+
+| What went wrong | Why | What changed |
+|---|---|---|
+| Asked for a masala dosa under ₹250, Genie said it found none, without saying that one costs ₹272 | The search result did not say what the price limit had ruled out | An empty search now names the closest dish over the price or time limit, for the user to decide |
+| Searching "dosa" also returned chole bhature | It was sold at a place called Dosa Junction | A food word must match the dish; the restaurant's own name still finds the restaurant |
+| All visitors shared one sign-in and token limit | Behind Render's proxy, the server saw the proxy's address | Limits are counted per visitor, using the address header that Cloudflare sets |
+
 ## Feature status
 
 | Item | Status |
@@ -152,6 +160,7 @@ The rules allow AI tools. This is what was used and for what.
 | 22 Dec | Claude Code | Writing the Genie agent, the web app and their tests; checking the app in a browser |
 | 23 Dec | Claude Code | Writing the eval script and grader; finding and fixing a dish search bug |
 | 24 Dec | Claude Code | Checking hosting limits, hosting fixes, the MCP Inspector test and its output schema fix, these documents, the model fallback, and running and reading the live evals |
+| 25 Dec | Claude Code | Guiding the deployment, testing the live site, and fixing the search and rate-limit problems found there |
 | In the product | Google Gemini (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as fallback) | The language model behind Genie |
 
 Most of the code was written by Claude Code under my direction. I chose the language model, the stack and the hosting.

@@ -2,6 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app';
+import { config } from '../src/config';
 import type { Db } from '../src/db/client';
 import { DEMO_PASSWORD, DEMO_USERS } from '../src/db/demo';
 import { ensureSeeded } from '../src/db/seed';
@@ -52,6 +54,41 @@ describe('order simulator', () => {
     await tickSimulator(c.db);
     expect(c.n).toBeGreaterThan(0);
   });
+});
+
+describe('rate limits', () => {
+  /** Failed sign-ins left for one visitor, as the server reports them. */
+  const signIn = async (base: string, ip: string) => {
+    const r = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+      body: JSON.stringify({ email: 'nobody@example.com', password: 'wrong-pass-1' }),
+    });
+    return Number(/r=(\d+)/.exec(r.headers.get('ratelimit') ?? '')?.[1]);
+  };
+  const serve = async (header: string, run: (base: string) => Promise<void>) => {
+    const before = config.clientIpHeader;
+    config.clientIpHeader = header;
+    const server = createApp(db).listen(0);
+    try {
+      await new Promise((r) => server.once('listening', r));
+      await run(`http://127.0.0.1:${(server.address() as { port: number }).port}`);
+    } finally {
+      config.clientIpHeader = before;
+      server.close();
+    }
+  };
+
+  it('count each visitor separately behind the hosting proxy', () => serve('cf-connecting-ip', async (base) => {
+    expect(await signIn(base, '198.51.100.1')).toBe(19);
+    expect(await signIn(base, '198.51.100.1')).toBe(18);
+    expect(await signIn(base, '198.51.100.2')).toBe(19);
+  }));
+
+  it('ignore the visitor header when not behind that proxy, so it cannot be faked', () => serve('', async (base) => {
+    expect(await signIn(base, '198.51.100.1')).toBe(19);
+    expect(await signIn(base, '198.51.100.2')).toBe(18);
+  }));
 });
 
 describe('demo logins', () => {

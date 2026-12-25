@@ -86,6 +86,38 @@ describe('search', () => {
     expect((await searchRestaurants(db, user, { query: 'Spice House 7' })).total_matches).toBe(0); // does not exist
   });
 
+  it('"dosa" means the dish, while "Dosa Junction" means the place', async () => {
+    const { user } = await makeUser(db, { diet: 'veg', city: 'Bengaluru' });
+    for (const sort of ['relevance', 'price'] as const) {
+      const res = await searchRestaurants(db, user, { query: 'dosa', sort, limit: 10 });
+      expect(res.results.length).toBeGreaterThan(0);
+      for (const r of res.results) for (const d of r.top_dishes) expect(d.name).toMatch(/dosa/i);
+    }
+    const place = await searchRestaurants(db, user, { query: 'dosa junction' });
+    expect(place.results.length).toBeGreaterThan(0);
+    for (const r of place.results) expect(r.name).toMatch(/^Dosa Junction/);
+  });
+
+  it('names the closest dish when only the price or the time limit rules it out', async () => {
+    const { user } = await makeUser(db, { diet: 'veg', allergens: ['peanut'], city: 'Bengaluru' });
+    const all = await searchRestaurants(db, user, { query: 'masala dosa', sort: 'price' });
+    const cheapest = all.results[0].cheapest_match;
+    const cheap = await searchRestaurants(db, user, { query: 'masala dosa', max_price: cheapest - 1 });
+    expect(cheap.total_matches).toBe(0);
+    expect(cheap.note).toMatch(/Closest: .*Masala Dosa/);
+    expect(cheap.note).toContain(`costs ₹${cheapest}, above the ₹${cheapest - 1} limit`);
+
+    const fast = await searchRestaurants(db, user, { query: 'masala dosa', max_eta_minutes: 1 });
+    expect(fast.note).toMatch(/takes \d+ minutes, over the 1-minute limit/);
+  });
+
+  it('never offers a dish the user cannot eat as the closest one', async () => {
+    const { user } = await makeUser(db, { diet: 'veg', city: 'Bengaluru' });
+    const res = await searchRestaurants(db, user, { query: 'chicken', max_price: 10 });
+    expect(res.total_matches).toBe(0);
+    expect(res.note).not.toMatch(/Closest/);
+  });
+
   it('strips injected descriptions from menus', async () => {
     const { user } = await makeUser(db, { city: 'Pune' });
     const menu = await getMenu(db, user, 'R023');

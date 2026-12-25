@@ -142,6 +142,8 @@ export function parseQuery(q: string | undefined) {
  * A word that names food ("biryani", "chicken") must be in the DISH name:
  * a kathi roll from a biryani place is not a "chicken biryani". Other words
  * ("chinese", "hub") may match the restaurant's name or cuisine.
+ * "dosa" alone therefore never means everything sold at a place called Dosa
+ * Junction; "dosa junction" does, because it is that place's own name.
  */
 function matchKind(q: { terms: string[]; numbers: string[] }, d: Dish, r: Restaurant, dishWords: Set<string>): 'dish' | 'restaurant' | null {
   if (!q.terms.length) return 'dish';
@@ -149,8 +151,9 @@ function matchKind(q: { terms: string[]; numbers: string[] }, d: Dish, r: Restau
   const place = `${r.name} ${r.cuisine}`.toLowerCase();
   if (q.terms.every((t) => dish.includes(t) || (!dishWords.has(t) && place.includes(t)))) return 'dish';
   // The whole query names the place, including its number ("Dosa Junction 7" is not "Dosa Junction 73").
+  if (namesPlace(r, q.terms, q.numbers)) return 'restaurant';
   const nameParts = r.name.split(/\s+/);
-  return q.terms.every((t) => place.includes(t)) && q.numbers.every((n) => nameParts.includes(n)) ? 'restaurant' : null;
+  return q.terms.every((t) => !dishWords.has(t) && place.includes(t)) && q.numbers.every((n) => nameParts.includes(n)) ? 'restaurant' : null;
 }
 
 /** The user typed this restaurant's own name, e.g. "Dosa Junction 7". */
@@ -184,6 +187,9 @@ export async function searchRestaurants(db: Queryable, user: User, p: SearchPara
 
   let excludedForProfile = 0;
   let closedSkipped = 0;
+  // Dishes that only the price or only the time limit ruled out, to explain an empty result.
+  let cheapestOver: { d: Dish; r: Restaurant } | undefined;
+  let fastestOver: { d: Dish; r: Restaurant; eta: number } | undefined;
   const results = [];
 
   for (const r of cat.restaurants.values()) {
@@ -196,10 +202,18 @@ export async function searchRestaurants(db: Queryable, user: User, p: SearchPara
     for (const d of cat.dishesByRestaurant.get(r.id) ?? []) {
       const kind = matchKind({ terms, numbers }, d, r, cat.dishWords);
       if (!kind) continue;
-      if (p.max_price != null && d.price > p.max_price) continue;
-      if (p.max_eta_minutes != null && d.prep_minutes + travel > p.max_eta_minutes) continue;
       if (p.min_spice != null && d.spice_level < p.min_spice) continue;
       if (p.max_spice != null && d.spice_level > p.max_spice) continue;
+      const eta = d.prep_minutes + travel;
+      const tooPricey = p.max_price != null && d.price > p.max_price;
+      const tooSlow = p.max_eta_minutes != null && eta > p.max_eta_minutes;
+      if (tooPricey || tooSlow) {
+        if (r.is_open && !checkDish(restrictions, d).length) {
+          if (!tooSlow && (!cheapestOver || d.price < cheapestOver.d.price)) cheapestOver = { d, r };
+          if (!tooPricey && (!fastestOver || eta < fastestOver.eta)) fastestOver = { d, r, eta };
+        }
+        continue;
+      }
       if (checkDish(restrictions, d).length) { excludedForProfile++; continue; }
       byKind[kind].push(d);
     }
@@ -231,6 +245,11 @@ export async function searchRestaurants(db: Queryable, user: User, p: SearchPara
     : sort === 'price' ? a.cheapest_match - b.cheapest_match
     : b._score - a._score);
 
+  const closest = [
+    cheapestOver && `${cheapestOver.d.name} (${cheapestOver.d.id}) at ${cheapestOver.r.name} costs ₹${cheapestOver.d.price}, above the ₹${p.max_price} limit`,
+    fastestOver && `${fastestOver.d.name} (${fastestOver.d.id}) at ${fastestOver.r.name} takes ${fastestOver.eta} minutes, over the ${p.max_eta_minutes}-minute limit`,
+  ].filter(Boolean);
+
   return {
     city: user.city,
     applied: {
@@ -245,7 +264,7 @@ export async function searchRestaurants(db: Queryable, user: User, p: SearchPara
     excluded_dishes_for_your_diet_or_allergens: excludedForProfile,
     closed_restaurants_skipped: closedSkipped,
     note: !results.length
-      ? `Nothing matches. Cuisines open in ${user.city} now: ${openCuisines(cat.restaurants.values(), user.city).join(', ')}. `
+      ? `Nothing matches. ${closest.length ? `Closest: ${closest.join('; ')}. Tell the user, and let them decide whether to go over it. ` : ''}Cuisines open in ${user.city} now: ${openCuisines(cat.restaurants.values(), user.city).join(', ')}. `
         + 'Rewording the same search will not help: drop one filter, or tell the user and offer something from these.'
       : ignored.length
       ? `Words like "${ignored.join('", "')}" are not matched against names: use the filters (spice, price, eta) for them; diet and allergens are always applied from the profile.`

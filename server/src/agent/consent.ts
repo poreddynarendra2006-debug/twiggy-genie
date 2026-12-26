@@ -1,7 +1,8 @@
 /**
- * Reads two things out of the user's own words, in code rather than by the LLM:
+ * Reads three things out of the user's own words, in code rather than by the LLM:
  *  1. classifyReply: is this message a clear yes to the preview we just showed?
  *  2. extractRestrictions: did they state an allergy or diet ("no peanuts, I'm vegetarian")?
+ *  3. extractPriceLimit: did they cap the price ("under 150")?
  */
 import { normalizeAllergens, type Diet, type ExtraRestrictions } from '../domain/diet';
 
@@ -51,4 +52,22 @@ export function extractRestrictions(text: string): ExtraRestrictions {
   // Singular forms are what the alias table knows best.
   const allergens = normalizeAllergens(words.map((w) => w.toLowerCase().replace(/s$/, '')));
   return { ...(diet ? { diet } : {}), allergens };
+}
+
+const AMOUNT = '(?:₹|rs\\.?|inr)?\\s*(\\d{1,3}(?:,\\d{3})+|\\d+)(?!\\d)';
+// Not a cap on the order: "under 30 minutes", "under 500 calories", "under 300 each".
+const NOT_A_TOTAL = '(?!\\s*(?:rs\\.?|rupees|/-)?\\s*-?\\s*(?:min|hour|hr|km|cal|kcal|gram|each|per\\b|a (?:dish|plate|person|head)))';
+const PRICE_PATTERNS = [
+  new RegExp(`\\b(?:under|below|less than|within|up ?to|max(?:imum)?(?: of)?|(?:no|not) more than|at most|budget(?: is| of)?)\\s*${AMOUNT}${NOT_A_TOTAL}`, 'gi'),
+  new RegExp(`${AMOUNT}\\s*(?:rs\\.?|rupees)?\\s*(?:ke andar|se kam|tak)\\b`, 'gi'),
+];
+const NO_LIMIT = /\b(?:any price|no (?:price |budget )?limit|(?:remove|ignore|forget|drop) (?:the |my )?(?:price |budget )?limit|price (?:doesn['’]?t|does not) matter)\b/i;
+
+/** The order total the user will accept: a number, null if they lifted the limit, undefined if they did not mention one. The last one said wins. */
+export function extractPriceLimit(text: string): number | null | undefined {
+  if (NO_LIMIT.test(text)) return null;
+  return PRICE_PATTERNS.flatMap((re) => [...text.matchAll(re)])
+    .map((m) => ({ at: m.index, rupees: Number(m[1].replace(/,/g, '')) }))
+    .filter((x) => x.rupees >= 50) // "under 40" is a delivery time, not a price
+    .sort((a, b) => a.at - b.at).at(-1)?.rupees;
 }

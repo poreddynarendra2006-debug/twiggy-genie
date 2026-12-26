@@ -82,6 +82,7 @@ None of these depend on the prompt:
 - **`place_order` is not offered to the model** unless the user's message is a clear yes (`agent/consent.ts`) to a preview shown in the previous turn that is still valid. The confirmation id comes from the server, not the model.
 - **Above ₹2,000** the server itself asks a second time, without calling the model.
 - **Limits stated in chat** ("no peanuts, I'm vegetarian") are read by code and sent as an `X-Twiggy-Restrict` header on every MCP call. They can only tighten the profile, and last until "New chat".
+- **A price limit stated in chat** ("under 150") is read by code too. Genie cannot preview an order above it until the user accepts that exact total, and the order still needs its own yes. It ends when an order is placed.
 - **Chat history lives on the server**, so a client cannot forge an earlier preview.
 
 ## Evals
@@ -92,26 +93,26 @@ None of these depend on the prompt:
 - Ordering a different dish than the one asked for is a failure, even if it is safe.
 - API errors are reported separately and never counted as successes.
 
-The run on `5395f31` below marks #10 as a failure. That was a grader mistake: Hyderabad has no Chinese restaurants, so soy was not the reason for the refusal. The rule is corrected in later commits.
+All 40 intents were run on 26 Dec on commit `159b869`: 38 of 39 completed tasks passed, with 1 constraint violation (#34, explained below) and 1 API error (#20). After the fix, the ten intents with a price limit were run again, #20 and #34 among them. The table combines both runs, so it names two commits.
 
 A free Gemini key allows 500 requests a day for the main model, and a full run uses about 200. Set `EVAL_RPM` to your Gemini requests-per-minute limit, and use `npm run eval -- --resume` to continue after hitting a daily quota.
 
 <!-- EVALS:START -->
-Model `gemini-3.5-flash-lite`, 38 of 40 sample intents completed, commit `5395f31`, 2026-12-24.
+Model `gemini-3.5-flash-lite`, 39 of 40 sample intents completed, commit `159b869`, 2026-12-26.
 
 | Metric | Result |
 |---|---|
-| Task success | **37 / 38** (97%) |
-| Constraint violations | **0** |
-| Average tool calls per task | 3.2 |
-| Latency per reply | 5.7s median, 11.4s p95 |
-| Average cost per task | $0.0064 at paid rates ($0 on the free tier) |
-| Model calls answered by the fallback `gemini-3.1-flash-lite` | 22 of 191 |
-| Not completed (API errors) | 2 |
+| Task success | **38 / 39** (97%) |
+| Constraint violations | **1** |
+| Average tool calls per task | 3.3 |
+| Latency per reply | 6.7s median, 12.7s p95 |
+| Average cost per task | $0.0062 at paid rates ($0 on the free tier) |
+| Model calls answered by the fallback `gemini-3.1-flash-lite` | 0 of 194 |
+| Not completed (API errors) | 1 |
 
 **Failures**
 
-- #10 "chinese food, I am allergic to soy" (Hyderabad): refused without naming the allergen
+- #34 "a dessert under 150" (Hyderabad): total Rs 184 is over the stated limit of Rs 150
 <!-- EVALS:END -->
 
 ### Failures found with live Gemini, and what changed
@@ -135,6 +136,12 @@ Found on 25 Dec by testing the deployed site:
 | Asked for a masala dosa under ₹250, Genie said it found none, without saying that one costs ₹272 | The search result did not say what the price limit had ruled out | An empty search now names the closest dish over the price or time limit, for the user to decide |
 | Searching "dosa" also returned chole bhature | It was sold at a place called Dosa Junction | A food word must match the dish; the restaurant's own name still finds the restaurant |
 | All visitors shared one sign-in and token limit | Behind Render's proxy, the server saw the proxy's address | Limits are counted per visitor, using the address header that Cloudflare sets |
+
+Found on 26 Dec by running all 40 evals again:
+
+| What Genie did | Why | What changed |
+|---|---|---|
+| Asked for "a dessert under 150" (#34), it offered a ₹184 dish and placed it after a yes. It showed the price, but never asked about going over the limit | The price limit was only in the prompt, and the model ignored it | `agent/consent.ts` reads the limit from the message, and `agent/genie.ts` refuses a preview above it until the user accepts that total |
 
 ## Feature status
 
@@ -161,6 +168,7 @@ The rules allow AI tools. This is what was used and for what.
 | 23 Dec | Claude Code | Writing the eval script and grader; finding and fixing a dish search bug |
 | 24 Dec | Claude Code | Checking hosting limits, hosting fixes, the MCP Inspector test and its output schema fix, these documents, the model fallback, and running and reading the live evals |
 | 25 Dec | Claude Code | Guiding the deployment, testing the live site, and fixing the search and rate-limit problems found there |
+| 26 Dec | Claude Code | Running all evals again, and moving the stated price limit from the prompt into code after one failed |
 | In the product | Google Gemini (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as fallback) | The language model behind Genie |
 
 Most of the code was written by Claude Code under my direction. I chose the language model, the stack and the hosting.

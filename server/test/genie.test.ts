@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { classifyReply, extractRestrictions } from '../src/agent/consent';
+import { classifyReply, extractPriceLimit, extractRestrictions } from '../src/agent/consent';
 import { loadChat, runGenieTurn } from '../src/agent/genie';
 import { mountChat } from '../src/agent/routes';
 import { createApp } from '../src/app';
@@ -82,6 +82,43 @@ describe('reading stated limits', () => {
     ["I'm not vegetarian", { allergens: [] }],
   ])('"%s"', (text, expected) => {
     expect(extractRestrictions(text)).toEqual(expected);
+  });
+});
+
+describe('a stated price limit', () => {
+  it.each([
+    ['a dessert under 150', 150], ['order something spicy under 300 that arrives in 30 minutes', 300], ['dinner below ₹1,200 please', 1200],
+    ['max Rs. 250', 250], ['200 ke andar kuch spicy', 200], ['under 200, actually under 300', 300], ['any price is fine', null],
+    ['something in under 30 minutes', undefined], ['under 60 min', undefined], ['two biryanis under 300 each', undefined], ['under 500 calories', undefined],
+    ['deliver in under 40', undefined], ['order 10 paneer biryanis for the office', undefined],
+  ])('"%s" -> %s', (text, expected) => expect(extractPriceLimit(text)).toBe(expected));
+
+  it('is enforced in code: no preview over it, until the user accepts that amount', async () => {
+    const u = await makeUser(db);
+    const price = (await loadCatalog(db)).dishes.get('D0001')!.price;
+    const over = await say(u, `a dosa under ${price - 1}`, PREVIEW());
+    expect(over.toolCalls.at(-1)).toMatchObject({ name: 'preview_order', isError: true });
+    expect(over.toolCalls.at(-1)!.output.content[0].text).toContain('OVER_STATED_LIMIT');
+
+    const accepted = await say(u, 'yes', [{ tool: 'preview_order' }, { text: 'Shall I place it?' }]);
+    expect(accepted.gate).toBe('closed'); // accepting the price is not yet a yes to the order
+    expect(accepted.toolCalls[0].isError).toBe(false);
+    expect(await orderCount(u)).toBe(0);
+    expect((await say(u, 'yes', [{ tool: 'place_order' }, { text: 'Placed!' }])).gate).toBe('open');
+    expect(await orderCount(u)).toBe(1);
+    expect((await loadChat(db, u.user.id)).restrictions.priceLimit).toBeUndefined(); // the next order starts without it
+  });
+
+  it('survives an unclear answer, covers quantities, and accepts no more than was asked about', async () => {
+    const u = await makeUser(db);
+    const price = (await loadCatalog(db)).dishes.get('D0001')!.price;
+    expect((await say(u, `a dosa under ${price}`, PREVIEW())).toolCalls.at(-1)!.isError).toBe(false); // exactly at the limit is fine
+    const two = [{ tool: 'update_cart_item', input: { dish_id: 'D0001', quantity: 2 } }, { tool: 'preview_order' }, { text: 'Ok?' }];
+    expect((await say(u, 'make it two', two)).toolCalls.at(-1)!.isError).toBe(true);
+    expect((await say(u, 'then pick the closest one', [{ tool: 'preview_order' }, { text: 'Ok?' }])).toolCalls.at(-1)!.isError).toBe(true);
+    const three = [{ tool: 'update_cart_item', input: { dish_id: 'D0001', quantity: 3 } }, { tool: 'preview_order' }, { text: 'Ok?' }];
+    expect((await say(u, 'yes', three)).toolCalls.at(-1)!.isError).toBe(true); // yes was for two
+    expect((await say(u, `under ${price * 3} is ok`, [{ tool: 'preview_order' }, { text: 'Ok?' }])).toolCalls.at(-1)!.isError).toBe(false);
   });
 });
 

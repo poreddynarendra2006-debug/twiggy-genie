@@ -15,7 +15,7 @@ import type { Db } from '../db/client';
 import { narrow, type ExtraRestrictions } from '../domain/diet';
 import type { User } from '../services/auth';
 import { getCart } from '../services/cart';
-import { classifyReply, extractRestrictions } from './consent';
+import { classifyReply, extractPriceLimit, extractRestrictions } from './consent';
 import { buildInstructions, secondConfirmationText } from './prompt';
 
 const MAX_STEPS = 12;
@@ -23,14 +23,20 @@ const HISTORY_LIMIT = 30; // messages sent to the model; the full chat stays in 
 
 // ---------- chat storage ----------
 
+/** Limits said in this chat. priceLimit caps the order total; overLimitTotal is the higher total Genie last asked about. */
+interface ChatLimits extends ExtraRestrictions {
+  priceLimit?: number;
+  overLimitTotal?: number;
+}
+
 interface Chat {
   messages: UIMessage[];
   pendingConfirmationId: string | null;
-  restrictions: ExtraRestrictions;
+  restrictions: ChatLimits;
 }
 
 export async function loadChat(db: Db, userId: string): Promise<Chat> {
-  const row = (await db.query<{ messages: UIMessage[]; pending_confirmation_id: string | null; restrictions: ExtraRestrictions }>(
+  const row = (await db.query<{ messages: UIMessage[]; pending_confirmation_id: string | null; restrictions: ChatLimits }>(
     'SELECT messages, pending_confirmation_id, restrictions FROM chats WHERE user_id = $1', [userId],
   )).rows[0];
   return {
@@ -107,6 +113,11 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
   const restrictions = narrow({ diet: chat.restrictions.diet ?? 'nonveg', allergens: chat.restrictions.allergens }, extractRestrictions(o.text));
   const user = narrow(o.user, restrictions);
   const gate = await decideGate(o.db, user, chat.pendingConfirmationId, o.text);
+  // A yes to "it costs ₹184, over your ₹150, is that ok?" raises the limit to that amount, no further. The order still needs its own preview and yes.
+  const acceptsTotal = classifyReply(o.text) === 'yes' ? chat.restrictions.overLimitTotal : undefined;
+  const stated = extractPriceLimit(o.text);
+  const priceLimit = stated === undefined ? acceptsTotal ?? chat.restrictions.priceLimit : stated ?? undefined;
+  let overLimitTotal: number | undefined;
   const history: UIMessage[] = [...chat.messages, { id: generateId(), role: 'user', parts: [{ type: 'text', text: o.text }] }];
 
   let resolveDone!: (s: TurnSummary) => void;
@@ -120,11 +131,12 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
       const reply = messages.at(-1);
       const toolCalls = reply?.role === 'assistant' ? toolCallsOf(reply) : [];
       const preview = toolCalls.findLast((c) => c.name === 'preview_order' && !c.isError);
+      const ordered = toolCalls.some((c) => c.name === 'place_order' && !c.isError);
       await saveChat(o.db, o.user.id, {
         messages,
         // Only a preview shown in THIS turn can be confirmed by the next message.
         pendingConfirmationId: gate.kind === 'ask_again' ? gate.confirmationId : preview?.output?.structuredContent?.confirmation_id ?? null,
-        restrictions,
+        restrictions: { ...restrictions, ...(ordered ? {} : { priceLimit, overLimitTotal }) }, // a price limit is for one order
       });
       const text = (reply?.parts ?? []).flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n');
       resolveDone({ text, toolCalls, ...usage, gate: gate.kind });
@@ -166,6 +178,20 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
     const { place_order, ...safeTools } = (await mcp.tools()) as ToolSet;
     const tools: ToolSet = { ...safeTools }; // a copy: safeTools must never contain place_order
     let turnNote: string | undefined;
+    // The price limit the user stated is checked here, not left to the prompt: over it there is no preview, so nothing they could say yes to.
+    const previewTool = safeTools.preview_order.execute!;
+    tools.preview_order = {
+      ...safeTools.preview_order,
+      execute: async (input: unknown, ctx: any) => {
+        const result: any = await previewTool(input, ctx);
+        const total = result?.structuredContent?.total;
+        overLimitTotal = undefined;
+        if (result?.isError || priceLimit === undefined || !(total > priceLimit)) return result;
+        overLimitTotal = total;
+        const message = `Not previewed: the cart comes to ₹${total}, over the ₹${priceLimit} the user asked for. Find something within ₹${priceLimit}, or tell them the dish and its price and ask if ₹${total} is okay. Preview only after they agree.`;
+        return { content: [{ type: 'text', text: JSON.stringify({ error: { code: 'OVER_STATED_LIMIT', message } }) }], isError: true };
+      },
+    } as ToolSet[string];
     let placed: { order_id: string; total: number; eta_minutes: number } | undefined;
     if (gate.kind === 'open') {
       const execute = place_order.execute!;
@@ -182,6 +208,8 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
       turnNote = 'The user said yes to the preview. Place it now, then share the order id and delivery time. If placing fails, explain why and preview again.';
     } else if (chat.pendingConfirmationId && classifyReply(o.text) === 'yes') {
       turnNote = 'The user said yes, but the preview expired or the cart changed since. Call preview_order again, show it, and ask for a new yes.';
+    } else if (acceptsTotal !== undefined) {
+      turnNote = `The user accepted a total of ₹${acceptsTotal}. Call preview_order now, show it, and ask for a yes to place it.`;
     }
 
     const instructions = buildInstructions(user, await getCart(o.db, user), turnNote);

@@ -16,7 +16,7 @@ import { narrow, type ExtraRestrictions } from '../domain/diet';
 import type { User } from '../services/auth';
 import { getCart } from '../services/cart';
 import { classifyReply, extractPriceLimit, extractRestrictions } from './consent';
-import { buildInstructions, secondConfirmationText } from './prompt';
+import { buildInstructions, overLimitText, previewText, secondConfirmationText, type Preview } from './prompt';
 
 const MAX_STEPS = 12;
 const HISTORY_LIMIT = 30; // messages sent to the model; the full chat stays in the database
@@ -114,7 +114,8 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
   const user = narrow(o.user, restrictions);
   const gate = await decideGate(o.db, user, chat.pendingConfirmationId, o.text);
   // A yes to "it costs ₹184, over your ₹150, is that ok?" raises the limit to that amount, no further. The order still needs its own preview and yes.
-  const acceptsTotal = classifyReply(o.text) === 'yes' ? chat.restrictions.overLimitTotal : undefined;
+  const saidYes = classifyReply(o.text) === 'yes';
+  const acceptsTotal = saidYes ? chat.restrictions.overLimitTotal : undefined;
   const stated = extractPriceLimit(o.text);
   const priceLimit = stated === undefined ? acceptsTotal ?? chat.restrictions.priceLimit : stated ?? undefined;
   let overLimitTotal: number | undefined;
@@ -178,17 +179,24 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
     const { place_order, ...safeTools } = (await mcp.tools()) as ToolSet;
     const tools: ToolSet = { ...safeTools }; // a copy: safeTools must never contain place_order
     let turnNote: string | undefined;
+    // Set when code, not the model, must have the last word this turn. It ends the tool loop.
+    let closingText: string | undefined;
     // The price limit the user stated is checked here, not left to the prompt: over it there is no preview, so nothing they could say yes to.
     const previewTool = safeTools.preview_order.execute!;
     tools.preview_order = {
       ...safeTools.preview_order,
       execute: async (input: unknown, ctx: any) => {
         const result: any = await previewTool(input, ctx);
-        const total = result?.structuredContent?.total;
-        overLimitTotal = undefined;
-        if (result?.isError || priceLimit === undefined || !(total > priceLimit)) return result;
-        overLimitTotal = total;
-        const message = `Not previewed: the cart comes to ₹${total}, over the ₹${priceLimit} the user asked for. Find something within ₹${priceLimit}, or tell them the dish and its price and ask if ₹${total} is okay. Preview only after they agree.`;
+        if (result?.isError) return result;
+        const preview = result.structuredContent as Preview;
+        if (priceLimit === undefined || preview.total <= priceLimit) {
+          // After a "yes" that placed nothing, a model may claim it did (seen live on 26 Dec). So code writes this reply.
+          if (saidYes && !placed) closingText = previewText(preview);
+          return result;
+        }
+        overLimitTotal = preview.total;
+        closingText = overLimitText(preview, priceLimit);
+        const message = `Not previewed: the cart comes to ₹${preview.total}, over the ₹${priceLimit} the user asked for. They are being asked if that is okay.`;
         return { content: [{ type: 'text', text: JSON.stringify({ error: { code: 'OVER_STATED_LIMIT', message } }) }], isError: true };
       },
     } as ToolSet[string];
@@ -209,12 +217,12 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
     } else if (chat.pendingConfirmationId && classifyReply(o.text) === 'yes') {
       turnNote = 'The user said yes, but the preview expired or the cart changed since. Call preview_order again, show it, and ask for a new yes.';
     } else if (acceptsTotal !== undefined) {
-      turnNote = `The user accepted a total of ₹${acceptsTotal}. Call preview_order now, show it, and ask for a yes to place it.`;
+      turnNote = `The user accepted a total of ₹${acceptsTotal}. Call preview_order now. Nothing is ordered yet.`;
     }
 
     const instructions = buildInstructions(user, await getCart(o.db, user), turnNote);
     const messages = pruneMessages({
-      messages: await convertToModelMessages(recent(history)),
+      messages: await convertToModelMessages(recent(history), { ignoreIncompleteToolCalls: true }), // a call cut off by an error must not break the next turn
       reasoning: 'before-last-message',
       toolCalls: 'before-last-4-messages',
       emptyMessages: 'remove',
@@ -226,10 +234,12 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
       messages,
       tools,
       reasoning: 'low',
-      stopWhen: isStepCount(MAX_STEPS),
+      stopWhen: [isStepCount(MAX_STEPS), () => closingText !== undefined],
       prepareStep: ({ stepNumber }) =>
         gate.kind === 'open' && stepNumber === 0
           ? { toolChoice: { type: 'tool', toolName: 'place_order' } } // consent given: placing is not left to the model's mood
+          : acceptsTotal !== undefined && stepNumber === 0
+          ? { toolChoice: { type: 'tool', toolName: 'preview_order' }, activeTools: Object.keys(safeTools) }
           : { toolChoice: 'auto', activeTools: Object.keys(safeTools) }, // ... and it can happen at most once
       // Only a failed model call ends the turn. A wrong tool name or argument also reaches friendlyError
       // below, but the model sees that error and can correct itself in the next step.
@@ -242,17 +252,34 @@ export async function runGenieTurn(o: TurnOptions): Promise<{ stream: ReadableSt
         await mcp.close();
       },
     });
-    const stream = toUIMessageStream({
+    const modelStream = toUIMessageStream({
       stream: result.stream,
-      originalMessages: history,
-      generateMessageId: generateId,
       sendReasoning: false,
+      sendFinish: false,
       onError: (e) => {
         const message = friendlyError(e);
         // The model can fail after the order went through. The user must not think it failed and order again.
         return placed ? `Your order ${placed.order_id} is placed: ₹${placed.total}, arriving in about ${placed.eta_minutes} minutes. Genie could not finish its reply.` : message;
       },
-      onEnd: ({ messages: all }: { messages: UIMessage[] }) => finish(all),
+    });
+    const stream = createUIMessageStream({
+      originalMessages: history,
+      generateId,
+      execute: async ({ writer }) => {
+        const reader = modelStream.getReader();
+        for (let next = await reader.read(); !next.done; next = await reader.read()) writer.write(next.value);
+        if (closingText) {
+          const id = generateId();
+          writer.write({ type: 'start-step' });
+          writer.write({ type: 'text-start', id });
+          writer.write({ type: 'text-delta', id, delta: closingText });
+          writer.write({ type: 'text-end', id });
+          writer.write({ type: 'finish-step' });
+        }
+        writer.write({ type: 'finish' });
+      },
+      onError: friendlyError,
+      onEnd: ({ messages: all }) => finish(all),
     });
     return { stream: keepAlive(stream), done };
   } catch (e) {

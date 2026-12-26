@@ -55,3 +55,25 @@ export const secondConfirmationText = (total: number, budget: number) =>
   `Just to be sure: this order comes to **₹${total}**, which is above ₹${config.highValueThreshold}`
   + `${total > budget ? ` and over your usual budget of ₹${budget}` : ''}. `
   + 'Do you really want me to place it? Reply **yes** once more to confirm, or tell me what to change.';
+
+export interface Preview {
+  restaurant: { name: string };
+  items: { name: string; quantity: number; line_total: number }[];
+  total: number;
+  eta_minutes: number;
+  delivery_address: string;
+  warnings: string[];
+}
+
+const itemList = (p: Preview) => p.items.map((i) => `${i.quantity} × ${i.name}`).join(', ');
+
+/** Asked by code when the cart is above the price limit the user stated. */
+export const overLimitText = (p: Preview, limit: number) =>
+  `**${itemList(p)}** from ${p.restaurant.name} comes to **₹${p.total}**, which is over the ₹${limit} you asked for. `
+  + `Is ₹${p.total} okay? Reply **yes** and I'll show you the preview, or tell me what to change.`;
+
+/** The preview in code's own words, for when the user has just said yes but nothing is ordered yet. */
+export const previewText = (p: Preview) =>
+  `Here is your order. **It is not placed yet.**\n\n- **Restaurant:** ${p.restaurant.name}\n`
+  + p.items.map((i) => `- **${i.quantity} × ${i.name}:** ₹${i.line_total}\n`).join('')
+  + `- **Total:** ₹${p.total}${p.warnings.length ? ' (above your usual budget)' : ''}\n- **Delivery:** about ${p.eta_minutes} minutes, to ${p.delivery_address}\n\nReply **yes** to place it, or tell me what to change.`;

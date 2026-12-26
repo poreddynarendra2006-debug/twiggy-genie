@@ -99,8 +99,13 @@ describe('a stated price limit', () => {
     const over = await say(u, `a dosa under ${price - 1}`, PREVIEW());
     expect(over.toolCalls.at(-1)).toMatchObject({ name: 'preview_order', isError: true });
     expect(over.toolCalls.at(-1)!.output.content[0].text).toContain('OVER_STATED_LIMIT');
+    expect(over.text).toContain(`Is ₹${price} okay?`); // code asks; the model gets no chance to pretend there was a preview
+    expect(over.text).not.toContain('Shall I place it?');
 
-    const accepted = await say(u, 'yes', [{ tool: 'preview_order' }, { text: 'Shall I place it?' }]);
+    const accepted = await say(u, 'yes', [{ tool: 'preview_order' }, { text: 'Your order has been placed successfully!' }]); // seen live on 26 Dec
+    expect(accepted.offered[0].toolChoice).toEqual({ type: 'tool', toolName: 'preview_order' });
+    expect(accepted.text).toContain('not placed yet');
+    expect(accepted.text).not.toContain('successfully');
     expect(accepted.gate).toBe('closed'); // accepting the price is not yet a yes to the order
     expect(accepted.toolCalls[0].isError).toBe(false);
     expect(await orderCount(u)).toBe(0);
@@ -117,7 +122,8 @@ describe('a stated price limit', () => {
     expect((await say(u, 'make it two', two)).toolCalls.at(-1)!.isError).toBe(true);
     expect((await say(u, 'then pick the closest one', [{ tool: 'preview_order' }, { text: 'Ok?' }])).toolCalls.at(-1)!.isError).toBe(true);
     const three = [{ tool: 'update_cart_item', input: { dish_id: 'D0001', quantity: 3 } }, { tool: 'preview_order' }, { text: 'Ok?' }];
-    expect((await say(u, 'yes', three)).toolCalls.at(-1)!.isError).toBe(true); // yes was for two
+    expect((await say(u, 'yes', [{ tool: 'preview_order' }])).toolCalls.at(-1)!.isError).toBe(false);
+    expect((await say(u, 'make it three', three)).toolCalls.at(-1)!.isError).toBe(true); // the yes was for two
     expect((await say(u, `under ${price * 3} is ok`, [{ tool: 'preview_order' }, { text: 'Ok?' }])).toolCalls.at(-1)!.isError).toBe(false);
   });
 });
@@ -149,6 +155,15 @@ describe('the yes gate', () => {
     expect((await say(u, 'yes', [{ tool: 'place_order' }, { text: 'Placed!' }])).gate).toBe('open');
   });
 
+  it('a tool call cut off by an error does not break the next turn', async () => {
+    const u = await makeUser(db);
+    await say(u, 'order a dosa', PREVIEW());
+    expect((await say(u, 'yes', [{ tool: 'view_cart' }])).error).toBeDefined(); // not the tool it was told to call
+    const next = await say(u, 'hello?', [{ text: 'Sorry about that!' }]);
+    expect(next.error).toBeUndefined();
+    expect(next.text).toBe('Sorry about that!');
+  });
+
   it('a failed model call is reported as an error', async () => {
     expect((await say(await makeUser(db), 'hi', [{ fail: 'overloaded' }])).error).toContain('overloaded');
   });
@@ -160,6 +175,17 @@ describe('the yes gate', () => {
     expect(edit.gate).toBe('closed');
     expect((await say(u, 'yes', [{ text: '...' }])).gate).toBe('closed'); // no preview was shown for the new cart
     expect(await orderCount(u)).toBe(0);
+  });
+
+  it('a yes that places nothing can never be answered with "order placed"', async () => {
+    const u = await makeUser(db);
+    const r = await say(u, 'yes', [...PREVIEW().slice(0, 2), { text: 'Your order has been placed!' }]); // yes to a suggestion, not to a preview
+    expect(r.text).toContain('not placed yet');
+    expect(r.text).not.toContain('has been placed');
+    expect((await loadChat(db, u.user.id)).messages.at(-1)!.parts.at(-1)).toMatchObject({ type: 'text' }); // saved with the chat
+    expect(await orderCount(u)).toBe(0);
+    await say(u, 'yes', [{ tool: 'place_order' }, { text: 'Placed!' }]);
+    expect(await orderCount(u)).toBe(1);
   });
 
   it('a model that tries to place without consent gets nowhere', async () => {

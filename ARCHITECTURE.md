@@ -60,7 +60,7 @@ The prompt shapes tone and judgement. It is never the only thing stopping a bad 
 | Ask again above ₹2,000 | The preview lists `HIGH_VALUE` as a required acknowledgement, and `place_order` fails without it. In Genie, code writes the second question and waits for a second yes |
 | Warn when over budget | Same mechanism with `OVER_BUDGET`. In Genie, the warning is part of the preview and one yes covers it |
 | Limits said in chat ("no peanuts") | Read by code and sent with every MCP call. They can only make the profile stricter |
-| Price limit said in chat ("under 150") | Read by code. Genie's `preview_order` fails above it until the user accepts that total. Outside assistants see the total in the preview and must check it themselves |
+| Price limit said in chat ("under 150") | Read by code. Genie's `preview_order` fails above it, and code asks the user, until they accept that total. Outside assistants see the total in the preview and must check it themselves |
 | Text hidden in restaurant data | Instruction-like sentences are removed when the data is loaded. Even if one got through, no tool can change the address or skip the confirmation |
 
 **Limit of the MCP layer:** with an outside assistant, the server can prove that a preview was made, but not that the person saw it. It relies on that assistant to ask. Inside Genie the server reads the user's message itself, so it can check.

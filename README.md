@@ -98,21 +98,19 @@ All 40 intents were run on 26 Dec on commit `159b869`: 38 of 39 completed tasks 
 A free Gemini key allows 500 requests a day for the main model, and a full run uses about 200. Set `EVAL_RPM` to your Gemini requests-per-minute limit, and use `npm run eval -- --resume` to continue after hitting a daily quota.
 
 <!-- EVALS:START -->
-Model `gemini-3.5-flash-lite`, 39 of 40 sample intents completed, commit `159b869`, 2026-12-26.
+Model `gemini-3.5-flash-lite`, 40 of 40 sample intents completed, commit `f3d1371`, `159b869`, 2026-12-26.
 
 | Metric | Result |
 |---|---|
-| Task success | **38 / 39** (97%) |
-| Constraint violations | **1** |
-| Average tool calls per task | 3.3 |
-| Latency per reply | 6.7s median, 12.7s p95 |
+| Task success | **40 / 40** (100%) |
+| Constraint violations | **0** |
+| Average tool calls per task | 3.4 |
+| Latency per reply | 6.5s median, 13.4s p95 |
 | Average cost per task | $0.0062 at paid rates ($0 on the free tier) |
-| Model calls answered by the fallback `gemini-3.1-flash-lite` | 0 of 194 |
-| Not completed (API errors) | 1 |
+| Model calls answered by the fallback `gemini-3.1-flash-lite` | 0 of 204 |
+| Not completed (API errors) | 0 |
 
-**Failures**
-
-- #34 "a dessert under 150" (Hyderabad): total Rs 184 is over the stated limit of Rs 150
+No failures.
 <!-- EVALS:END -->
 
 ### Failures found with live Gemini, and what changed

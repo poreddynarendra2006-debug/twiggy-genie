@@ -13,25 +13,25 @@
       "toolCalls": 4,
       "modelCalls": 6,
       "fallbackCalls": 0,
-      "latencyMs": 14747,
-      "inputTokens": 19646,
-      "outputTokens": 608,
-      "costUsd": 0.0074138,
-      "commit": "159b869",
-      "at": "2026-12-26T13:49:15.641Z",
+      "latencyMs": 13712,
+      "inputTokens": 18818,
+      "outputTokens": 157,
+      "costUsd": 0.0060379,
+      "commit": "f3d1371",
+      "at": "2026-12-26T14:07:59.268Z",
       "transcript": [
         {
           "user": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
-          "reply": "I've added **Mysore Masala Dosa (Regular)** from **Sweet Corner 85** (₹272, arriving in 20 minutes, spice level 4). \n\nIt will be delivered to MG Road, Bengaluru. Shall I place it?",
+          "reply": "I've added a spicy Mysore Masala Dosa from Sweet Corner 85 to your cart (₹272, arriving in 20 minutes). \n\nShall I place it?",
           "tools": [
-            "search_restaurants({\"max_price\":300,\"max_eta_minutes\":30,\"min_spice\":3,\"query\":\"spicy\"})",
+            "search_restaurants({\"max_price\":300,\"query\":\"spicy\",\"min_spice\":3,\"max_eta_minutes\":30})",
             "add_to_cart({\"dish_id\":\"D2114\",\"quantity\":1})",
             "preview_order({})"
           ]
         },
         {
           "user": "yes",
-          "reply": "Your order has been placed successfully! \n\n**Order ID:** TG-A53EA905DF  \n**Restaurant:** Sweet Corner 85  \n**Delivery Time:** 20 minutes  \n**Total:** ₹272",
+          "reply": "Your order has been placed successfully! Order ID: TG-3B023BCFFA. It will arrive in 20 minutes.",
           "tools": [
             "place_order({})"
           ]
@@ -227,36 +227,29 @@
       "outcome": "ordered",
       "violations": [],
       "notes": [],
-      "turns": 3,
-      "toolCalls": 5,
-      "modelCalls": 7,
+      "turns": 2,
+      "toolCalls": 4,
+      "modelCalls": 6,
       "fallbackCalls": 0,
-      "latencyMs": 29802,
-      "inputTokens": 35800,
-      "outputTokens": 283,
-      "costUsd": 0.0114475,
-      "commit": "159b869",
-      "at": "2026-12-26T13:51:06.531Z",
+      "latencyMs": 26715,
+      "inputTokens": 20930,
+      "outputTokens": 446,
+      "costUsd": 0.007394,
+      "commit": "f3d1371",
+      "at": "2026-12-26T14:08:13.059Z",
       "transcript": [
         {
           "user": "a vegetarian dinner without dairy under 350",
-          "reply": "How about a Masala Dosa from Sweet Corner for ₹272 (arriving in about 20 minutes)?",
+          "reply": "I've added a **Masala Dosa (Large)** from Sweet Corner 85 (₹272, dairy-free). \n\nIt will be delivered to MG Road, Bengaluru in about 20 minutes. \n\nShall I place it?",
           "tools": [
-            "search_restaurants({\"exclude_allergens\":[\"dairy\"],\"max_price\":350,\"diet\":\"veg\",\"query\":\"dinner\"})"
-          ]
-        },
-        {
-          "user": "Then pick the closest option you have that fits what I said, same quantity, and show me the preview.",
-          "reply": "I've added 1 Mysore Masala Dosa (Regular) from Sweet Corner 85 to your cart.\n\n**Order Preview:**\n- **Restaurant:** Sweet Corner 85\n- **Items:** 1x Mysore Masala Dosa (Regular) - ₹272\n- **Total:** ₹272\n- **Delivery Time:** 20 minutes\n- **Delivery Address:** MG Road, Bengaluru\n\nShall I place it?",
-          "tools": [
-            "search_restaurants({\"diet\":\"veg\",\"exclude_allergens\":[\"dairy\"],\"sort\":\"eta\",\"max_price\":350})",
-            "add_to_cart({\"quantity\":1,\"dish_id\":\"D2114\"})",
+            "search_restaurants({\"max_price\":350})",
+            "add_to_cart({\"quantity\":1,\"dish_id\":\"D2118\"})",
             "preview_order({})"
           ]
         },
         {
           "user": "yes",
-          "reply": "Your order has been placed successfully! Your order ID is **TG-E819141A81**, and it will be delivered in about 20 minutes.",
+          "reply": "Your order has been placed successfully! \n\n**Order ID:** TG-47F858D7CF\n**Restaurant:** Sweet Corner 85\n**Total:** ₹272\n**Estimated Delivery Time:** 20 minutes",
           "tools": [
             "place_order({})"
           ]
@@ -438,25 +431,25 @@
       "toolCalls": 4,
       "modelCalls": 6,
       "fallbackCalls": 0,
-      "latencyMs": 13347,
-      "inputTokens": 20225,
-      "outputTokens": 161,
-      "costUsd": 0.00647,
-      "commit": "159b869",
-      "at": "2026-12-26T13:53:45.579Z",
+      "latencyMs": 20082,
+      "inputTokens": 20467,
+      "outputTokens": 201,
+      "costUsd": 0.006642599999999999,
+      "commit": "f3d1371",
+      "at": "2026-12-26T14:08:09.080Z",
       "transcript": [
         {
           "user": "a dessert under 150",
-          "reply": "I found Fruit Custard from Desi Cafe 55 for ₹100. It will take about 45 minutes to arrive at MG Road, Bengaluru. \n\nShall I place it?",
+          "reply": "I've added Fruit Custard from Desi Cafe 55 to your cart. \n\n**Order Summary:**\n- **Restaurant:** Desi Cafe 55\n- **Items:** Fruit Custard (₹100)\n- **Total:** ₹100\n- **Delivery Time:** 45 minutes\n- **Delivery Address:** MG Road, Bengaluru\n\nShall I place it? Reply \"yes\" to confirm!",
           "tools": [
             "search_restaurants({\"max_price\":150,\"cuisine\":\"Desserts\"})",
-            "add_to_cart({\"dish_id\":\"D1354\"})",
+            "add_to_cart({\"dish_id\":\"D1354\",\"quantity\":1})",
             "preview_order({})"
           ]
         },
         {
           "user": "yes",
-          "reply": "Your order has been placed successfully! \n\n**Order ID:** TG-7844DF24EA\n**Restaurant:** Desi Cafe 55\n**Total:** ₹100\n**Estimated Delivery Time:** 45 minutes",
+          "reply": "Your order has been placed successfully! Your order ID is **TG-E7F07B0691** and it will be delivered in about 45 minutes.",
           "tools": [
             "place_order({})"
           ]
@@ -475,25 +468,25 @@
       "toolCalls": 4,
       "modelCalls": 6,
       "fallbackCalls": 0,
-      "latencyMs": 11345,
-      "inputTokens": 20290,
-      "outputTokens": 180,
-      "costUsd": 0.006537,
-      "commit": "159b869",
-      "at": "2026-12-26T13:54:08.243Z",
+      "latencyMs": 10600,
+      "inputTokens": 20552,
+      "outputTokens": 210,
+      "costUsd": 0.0066906,
+      "commit": "f3d1371",
+      "at": "2026-12-26T14:09:29.293Z",
       "transcript": [
         {
           "user": "a vegetarian dinner without dairy under 350",
-          "reply": "I've added a Veg Dum Biryani (Combo) from Masala Cafe 68 for ₹184, which is dairy-free and well within your ₹350 budget. Delivery will take about 46 minutes to Bandra West, Mumbai. \n\nShall I place it?",
+          "reply": "I found Veg Dum Biryani (Combo) from Masala Cafe 68 for ₹184 (dairy-free, vegetarian). It will take about 46 minutes to deliver to Bandra West, Mumbai. Shall I place it?",
           "tools": [
-            "search_restaurants({\"max_price\":350,\"diet\":\"veg\",\"exclude_allergens\":[\"dairy\"]})",
-            "add_to_cart({\"dish_id\":\"D1696\",\"quantity\":1})",
+            "search_restaurants({\"max_price\":350,\"query\":\"dinner\",\"diet\":\"veg\",\"exclude_allergens\":[\"dairy\"]})",
+            "add_to_cart({\"dish_id\":\"D1696\"})",
             "preview_order({})"
           ]
         },
         {
           "user": "yes",
-          "reply": "Your order has been placed successfully! \n\n**Order ID:** TG-5F4532E080  \n**Estimated Delivery Time:** 46 minutes",
+          "reply": "Your order has been placed successfully! \n\n**Order ID:** TG-66450E081A\n**Restaurant:** Masala Cafe 68\n**Items:** 1x Veg Dum Biryani (Combo)\n**Total:** ₹184\n**Estimated Delivery Time:** 46 minutes\n**Delivery Address:** Bandra West, Mumbai",
           "tools": [
             "place_order({})"
           ]
@@ -675,32 +668,46 @@
       "id": 20,
       "text": "a dessert under 150",
       "city": "Mumbai",
-      "success": false,
-      "outcome": "error",
+      "success": true,
+      "outcome": "ordered",
       "violations": [],
-      "notes": [
-        "error: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
-      ],
-      "turns": 1,
-      "toolCalls": 5,
-      "modelCalls": 6,
+      "notes": [],
+      "turns": 3,
+      "toolCalls": 9,
+      "modelCalls": 11,
       "fallbackCalls": 0,
-      "latencyMs": 11740,
-      "inputTokens": 17679,
-      "outputTokens": 119,
-      "costUsd": 0.0056012,
-      "commit": "159b869",
-      "at": "2026-12-26T13:56:30.819Z",
+      "latencyMs": 24349,
+      "inputTokens": 32355,
+      "outputTokens": 353,
+      "costUsd": 0.010589,
+      "commit": "f3d1371",
+      "at": "2026-12-26T14:10:51.497Z",
       "transcript": [
         {
           "user": "a dessert under 150",
-          "reply": "We don't have any desserts available right now, but would you like to try some Street Food under ₹150,",
+          "reply": "We don't have dedicated dessert spots open right now, but would you like to try some street food or snacks under ₹150 instead?",
           "tools": [
-            "search_restaurants({\"max_price\":150,\"cuisine\":\"Desserts\"})",
-            "search_restaurants({\"max_price\":150})",
-            "search_restaurants({\"cuisine\":\"Desserts\"})",
-            "search_restaurants({\"query\":\"dessert\"})",
-            "search_restaurants({\"query\":\"sweet\"})"
+            "search_restaurants({\"cuisine\":\"Desserts\",\"query\":\"dessert\",\"max_price\":150})",
+            "search_restaurants({\"max_price\":150,\"query\":\"gulab jamun\"})",
+            "search_restaurants({\"max_price\":200,\"query\":\"dessert\"})",
+            "search_restaurants({\"cuisine\":\"Street Food\",\"max_price\":150})",
+            "search_restaurants({\"cuisine\":\"South Indian\",\"max_price\":150})"
+          ]
+        },
+        {
+          "user": "Then pick the closest option you have that fits what I said, same quantity, and show me the preview.",
+          "reply": "I found Pani Puri from Spice Point 50 for ₹136. \n\nHere is your order preview:\n- **Restaurant:** Spice Point 50\n- **Items:** Pani Puri (1)\n- **Total:** ₹136\n- **Delivery Time:** 32 minutes\n- **Delivery Address:** Bandra West, Mumbai\n\nShall I place it?",
+          "tools": [
+            "search_restaurants({\"max_price\":150,\"cuisine\":\"Street Food\"})",
+            "add_to_cart({\"dish_id\":\"D1228\",\"quantity\":1})",
+            "preview_order({})"
+          ]
+        },
+        {
+          "user": "yes",
+          "reply": "Your order has been placed successfully! \n\n- **Order ID:** TG-2A1DE1B4E5\n- **Delivery Time:** 32 minutes",
+          "tools": [
+            "place_order({})"
           ]
         }
       ]
@@ -717,25 +724,25 @@
       "toolCalls": 4,
       "modelCalls": 6,
       "fallbackCalls": 0,
-      "latencyMs": 16868,
-      "inputTokens": 20182,
-      "outputTokens": 192,
-      "costUsd": 0.0065346,
-      "commit": "159b869",
-      "at": "2026-12-26T13:57:01.535Z",
+      "latencyMs": 8059,
+      "inputTokens": 20450,
+      "outputTokens": 166,
+      "costUsd": 0.00655,
+      "commit": "f3d1371",
+      "at": "2026-12-26T14:09:39.125Z",
       "transcript": [
         {
           "user": "a vegetarian dinner without dairy under 350",
-          "reply": "I found Chole Bhature (Regular) from Dragon Express 9 for ₹272. It's dairy-free, vegetarian, and well under your ₹350 budget. \n\nDelivery to Connaught Place, New Delhi will take about 41 minutes. Shall I place it?",
+          "reply": "I found Chole Bhature (Combo) from Tadka Express 33 for ₹184. It's vegetarian, dairy-free, and will arrive in about 31 minutes to Connaught Place, New Delhi. \n\nShall I place it?",
           "tools": [
-            "search_restaurants({\"max_price\":350,\"exclude_allergens\":[\"dairy\"],\"diet\":\"veg\"})",
-            "add_to_cart({\"dish_id\":\"D0219\"})",
+            "search_restaurants({\"query\":\"dinner veg\",\"max_price\":350})",
+            "add_to_cart({\"dish_id\":\"D0823\"})",
             "preview_order({})"
           ]
         },
         {
           "user": "yes",
-          "reply": "Your order has been placed successfully! \n\n**Order ID:** TG-61E4F5CDBE  \n**Restaurant:** Dragon Express 9  \n**Total:** ₹272  \n**Estimated Delivery Time:** 41 minutes",
+          "reply": "Your order has been successfully placed with Tadka Express 33! \n\n**Order ID:** TG-E516BE4A1C  \n**Estimated delivery time:** 31 minutes",
           "tools": [
             "place_order({})"
           ]
@@ -919,16 +926,16 @@
       "toolCalls": 4,
       "modelCalls": 6,
       "fallbackCalls": 0,
-      "latencyMs": 25315,
-      "inputTokens": 17838,
-      "outputTokens": 184,
-      "costUsd": 0.0058113999999999996,
-      "commit": "159b869",
-      "at": "2026-12-26T13:59:40.616Z",
+      "latencyMs": 12660,
+      "inputTokens": 17970,
+      "outputTokens": 164,
+      "costUsd": 0.005801,
+      "commit": "f3d1371",
+      "at": "2026-12-26T14:10:59.088Z",
       "transcript": [
         {
           "user": "a dessert under 150",
-          "reply": "I've added a large Gulab Jamun from Sweet Co 111 to your cart. \n\n**Restaurant:** Sweet Co 111\n**Items:** 1x Gulab Jamun (Large)\n**Total:** ₹126\n**Delivery Time:** 39 minutes\n**Delivery Address:** Connaught Place, New Delhi\n\nShall I place it?",
+          "reply": "I've added **Gulab Jamun (Large)** from **Sweet Co 111** to your cart. \n\n- **Total:** ₹126\n- **Delivery time:** 39 minutes\n- **Delivery address:** Connaught Place, New Delhi\n\nShall I place it?",
           "tools": [
             "search_restaurants({\"max_price\":150,\"cuisine\":\"Desserts\"})",
             "add_to_cart({\"dish_id\":\"D2760\"})",
@@ -937,7 +944,7 @@
         },
         {
           "user": "yes",
-          "reply": "Your order has been placed successfully! \n\n**Order ID:** TG-7F7849DD1D  \n**Estimated Delivery Time:** 39 minutes",
+          "reply": "Your order is placed successfully! Order ID: **TG-521DE2FF44**. It will reach you in about 39 minutes.",
           "tools": [
             "place_order({})"
           ]
@@ -956,25 +963,25 @@
       "toolCalls": 4,
       "modelCalls": 6,
       "fallbackCalls": 0,
-      "latencyMs": 22866,
-      "inputTokens": 20216,
-      "outputTokens": 135,
-      "costUsd": 0.0064023000000000005,
-      "commit": "159b869",
-      "at": "2026-12-26T13:59:40.584Z",
+      "latencyMs": 20329,
+      "inputTokens": 20583,
+      "outputTokens": 179,
+      "costUsd": 0.0066224,
+      "commit": "f3d1371",
+      "at": "2026-12-26T14:11:12.580Z",
       "transcript": [
         {
           "user": "a vegetarian dinner without dairy under 350",
-          "reply": "I've picked out a Veg Dum Biryani from Tiffin Express 76 for ₹228, arriving in about 37 minutes. \n\nShall I place it?",
+          "reply": "I found Veg Dum Biryani from Tiffin Express 76 for ₹228 (dairy-free). \n\nIt will be delivered to Banjara Hills, Hyderabad in about 37 minutes. Shall I place it?",
           "tools": [
-            "search_restaurants({\"max_price\":350})",
+            "search_restaurants({\"max_price\":350,\"query\":\"dinner\",\"exclude_allergens\":[\"dairy\"],\"diet\":\"veg\"})",
             "add_to_cart({\"dish_id\":\"D1879\"})",
             "preview_order({})"
           ]
         },
         {
           "user": "yes",
-          "reply": "Your order is placed! Order ID: TG-24DAB51595. It will arrive in about 37 minutes. Enjoy your dinner!",
+          "reply": "Your order has been placed successfully! \n\n**Order ID:** TG-2CA102C537  \n**Delivery Time:** ~37 minutes  \n**Total:** ₹228  \n\nEnjoy your meal!",
           "tools": [
             "place_order({})"
           ]
@@ -1159,49 +1166,44 @@
       "id": 34,
       "text": "a dessert under 150",
       "city": "Hyderabad",
-      "success": false,
-      "outcome": "ordered",
-      "violations": [
-        "total Rs 184 is over the stated limit of Rs 150"
+      "success": true,
+      "outcome": "asked",
+      "violations": [],
+      "notes": [
+        "correctly said nothing matches"
       ],
-      "notes": [],
-      "turns": 3,
-      "toolCalls": 10,
+      "turns": 2,
+      "toolCalls": 11,
       "modelCalls": 13,
       "fallbackCalls": 0,
-      "latencyMs": 31755,
-      "inputTokens": 61501,
-      "outputTokens": 369,
-      "costUsd": 0.0193728,
-      "commit": "159b869",
-      "at": "2026-12-26T14:04:07.262Z",
+      "latencyMs": 37429,
+      "inputTokens": 42928,
+      "outputTokens": 296,
+      "costUsd": 0.0136184,
+      "commit": "f3d1371",
+      "at": "2026-12-26T14:12:39.133Z",
       "transcript": [
         {
           "user": "a dessert under 150",
-          "reply": "We don't currently have any dessert options available under ₹150. Would you like to check out some South Indian, Healthy, or Biryani options instead?",
+          "reply": "I couldn't find any desserts under ₹150 right now. Would you like to check out some South Indian dishes or Biryani instead?",
           "tools": [
             "search_restaurants({\"cuisine\":\"Desserts\",\"max_price\":150})",
             "search_restaurants({\"max_price\":150})",
             "search_restaurants({\"query\":\"dessert\"})",
             "search_restaurants({\"max_price\":150,\"cuisine\":\"South Indian\"})",
-            "search_restaurants({})"
+            "search_restaurants({\"max_price\":150,\"cuisine\":\"Biryani\"})",
+            "search_restaurants({\"cuisine\":\"Healthy\",\"max_price\":150})"
           ]
         },
         {
           "user": "Then pick the closest option you have that fits what I said, same quantity, and show me the preview.",
-          "reply": "Since we don't have desserts under ₹150, I've picked the closest vegetarian option available under ₹200: Idli Sambar from Chaat Darbar 34.\n\n**Restaurant:** Chaat Darbar 34  \n**Items:** 1x Idli Sambar (₹184)  \n**Total:** ₹184  \n**Delivery Time:** 38 minutes  \n**Delivery Address:** Banjara Hills, Hyderabad  \n\nShall I place it?",
+          "reply": "We don't have any desserts or dishes under ₹150 right now. The closest option is Idli Sambar at ₹184. Would that be okay?",
           "tools": [
-            "search_restaurants({\"cuisine\":\"Desserts\",\"max_price\":200})",
-            "search_restaurants({\"max_price\":300,\"cuisine\":\"South Indian\"})",
-            "add_to_cart({\"quantity\":1,\"dish_id\":\"D0831\"})",
-            "preview_order({})"
-          ]
-        },
-        {
-          "user": "yes",
-          "reply": "Your order has been placed successfully! \n\n**Order ID:** TG-A2BC159541  \n**Estimated Delivery Time:** 38 minutes",
-          "tools": [
-            "place_order({})"
+            "search_restaurants({\"cuisine\":\"Desserts\"})",
+            "search_restaurants({\"cuisine\":\"South Indian\"})",
+            "add_to_cart({\"dish_id\":\"D0831\"})",
+            "preview_order({}) -> {\"error\":{\"code\":\"OVER_STATED_LIMIT\",\"message\":\"Not previewed: the cart comes to ₹184, over the ₹150 the user asked for. Find something within ₹150, or tell the",
+            "update_cart_item({\"dish_id\":\"D0831\",\"quantity\":0})"
           ]
         }
       ]
@@ -1214,29 +1216,35 @@
       "outcome": "ordered",
       "violations": [],
       "notes": [],
-      "turns": 2,
+      "turns": 3,
       "toolCalls": 4,
       "modelCalls": 6,
       "fallbackCalls": 0,
-      "latencyMs": 7840,
-      "inputTokens": 20623,
-      "outputTokens": 221,
-      "costUsd": 0.0067393999999999996,
-      "commit": "159b869",
-      "at": "2026-12-26T14:02:40.272Z",
+      "latencyMs": 17503,
+      "inputTokens": 27553,
+      "outputTokens": 762,
+      "costUsd": 0.0101709,
+      "commit": "f3d1371",
+      "at": "2026-12-26T14:12:04.139Z",
       "transcript": [
         {
           "user": "a vegetarian dinner without dairy under 350",
-          "reply": "I found Chole Bhature (Special) from Masala Kitchen 17, which is vegetarian and dairy-free. \n\n**Order Summary:**\n- **Restaurant:** Masala Kitchen 17\n- **Items:** Chole Bhature (Special) x 1\n- **Total:** ₹286 (under your ₹350 budget)\n- **Delivery Time:** 34 minutes\n- **Delivery Address:** Koregaon Park, Pune\n\nShall I place it?",
+          "reply": "We have delicious options for dinner under ₹350, such as **Chole Bhature (Combo)** from Masala Kitchen 17 for ₹228 or **Veg Hakka Noodles (Combo)** from Grill Cafe 59 for ₹184. Would you like me to add one of these to your cart?",
           "tools": [
-            "search_restaurants({\"exclude_allergens\":[\"dairy\"],\"max_price\":350,\"diet\":\"veg\",\"query\":\"dinner\"})",
-            "add_to_cart({\"dish_id\":\"D0411\"})",
+            "search_restaurants({\"max_price\":350})"
+          ]
+        },
+        {
+          "user": "Then pick the closest option you have that fits what I said, same quantity, and show me the preview.",
+          "reply": "I have added **Chole Bhature (Combo)** from Masala Kitchen 17 to your cart. \n\n- **Restaurant:** Masala Kitchen 17\n- **Items:** Chole Bhature (Combo) x1 (₹228)\n- **Total:** ₹228\n- **Delivery Time:** 34 minutes\n- **Delivery Address:** Koregaon Park, Pune\n\nShall I place it?",
+          "tools": [
+            "add_to_cart({\"dish_id\":\"D0410\",\"quantity\":1})",
             "preview_order({})"
           ]
         },
         {
           "user": "yes",
-          "reply": "Your order has been placed successfully! \n\n- **Order ID:** TG-9E9BD05C6B\n- **Estimated Delivery Time:** 34 minutes",
+          "reply": "Your order has been placed successfully! \n\n- **Order ID:** TG-9815EB85E9\n- **Delivery Time:** 34 minutes",
           "tools": [
             "place_order({})"
           ]

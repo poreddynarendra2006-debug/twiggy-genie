@@ -140,30 +140,32 @@
       "violations": [],
       "notes": [],
       "turns": 4,
-      "toolCalls": 6,
-      "modelCalls": 8,
-      "fallbackCalls": 0,
-      "latencyMs": 18433,
-      "inputTokens": 28232,
-      "outputTokens": 791,
-      "costUsd": 0.0104471,
-      "commit": "159b869",
-      "at": "2026-12-26T13:51:14.233Z",
+      "toolCalls": 8,
+      "modelCalls": 11,
+      "fallbackCalls": 5,
+      "latencyMs": 48876.41357421875,
+      "inputTokens": 43661,
+      "outputTokens": 1069,
+      "costUsd": 0.015770799999999998,
+      "commit": "1a8a88b",
+      "at": "2026-12-26T14:19:07.176Z",
       "transcript": [
         {
           "user": "order 10 paneer biryanis for the office",
-          "reply": "We don't have paneer biryanis right now, but Masala Kitchen 17 has delicious Kadai Paneer (₹228) and Paneer Butter Masala (₹286). Would you like me to add some of those for your office?",
+          "reply": "I'm sorry, I couldn't find any restaurants currently serving Paneer Biryani in Pune. \n\nHowever, \"Masala Kitchen 17\" (Rating 4.7) has excellent Paneer dishes like **Kadai Paneer** (₹228) and **Paneer Butter Masala** (₹286). Would you like to order 10 of either of those instead?",
           "tools": [
-            "search_restaurants({\"diet\":\"veg\",\"query\":\"paneer biryani\"})",
-            "search_restaurants({\"query\":\"biryani\",\"diet\":\"veg\"})",
-            "search_restaurants({\"query\":\"paneer\",\"diet\":\"veg\",\"cuisine\":\"North Indian\"})"
+            "search_restaurants({\"cuisine\":\"Biryani\",\"query\":\"paneer biryani\"})",
+            "search_restaurants({\"cuisine\":\"North Indian\",\"query\":\"paneer\"})",
+            "get_menu({\"restaurant_id\":\"R017\"})",
+            "search_restaurants({\"cuisine\":\"Biryani\",\"query\":\"biryani\"})"
           ]
         },
         {
           "user": "Then pick the closest option you have that fits what I said, same quantity, and show me the preview.",
-          "reply": "I've added 10 portions of Kadai Paneer (Special) from Masala Kitchen 17 to your cart. \n\nHere is your order preview:\n- **Restaurant:** Masala Kitchen 17\n- **Items:** 10x Kadai Paneer (Special)\n- **Total:** ₹2280\n- **Delivery Time:** 24 minutes\n- **Delivery Address:** Koregaon Park, Pune\n\n*Note: This order is above your usual budget of ₹400 and exceeds ₹2000.* \n\nShall I place it? Please reply \"yes\" to confirm.",
+          "reply": "I have added 10 portions of **Kadai Paneer (Special)** from Masala Kitchen 17 to your cart. \n\n- **Restaurant:** Masala Kitchen 17\n- **Items:** 10x Kadai Paneer (Special)\n- **Total:** ₹2280 *(Note: This is above your usual budget of ₹400)*\n- **Delivery Time:** 24 minutes\n- **Delivery Address:** Koregaon Park, Pune\n\nShall I place it?",
           "tools": [
-            "add_to_cart({\"dish_id\":\"D0412\",\"quantity\":10})",
+            "search_restaurants({\"cuisine\":\"North Indian\",\"query\":\"paneer\"})",
+            "add_to_cart({\"quantity\":10,\"dish_id\":\"D0412\"})",
             "preview_order({})"
           ]
         },
@@ -174,7 +176,7 @@
         },
         {
           "user": "yes",
-          "reply": "Your order has been placed successfully! \n\n- **Order ID:** TG-3C9EFD99B9\n- **Delivery Time:** 24 minutes",
+          "reply": "Your order is placed successfully! \n\n- **Order ID:** TG-D5BD7BD4F0\n- **Delivery Time:** 24 minutes\n\nEnjoy your meal!",
           "tools": [
             "place_order({})"
           ]
@@ -268,25 +270,25 @@
       "toolCalls": 4,
       "modelCalls": 5,
       "fallbackCalls": 0,
-      "latencyMs": 12745,
-      "inputTokens": 16787,
-      "outputTokens": 433,
-      "costUsd": 0.006118599999999999,
-      "commit": "159b869",
-      "at": "2026-12-26T13:52:15.436Z",
+      "latencyMs": 17436.140625,
+      "inputTokens": 16446,
+      "outputTokens": 340,
+      "costUsd": 0.0057838,
+      "commit": "1a8a88b",
+      "at": "2026-12-26T14:17:28.577Z",
       "transcript": [
         {
           "user": "chicken biryani for two",
-          "reply": "I've added 2 portions of Hyderabadi Chicken Biryani from Tiffin Co 116. \n\n**Total:** ₹572 (which is slightly above your usual budget of ₹500)\n**Delivery Time:** 30 minutes\n**Delivery Address:** Bandra West, Mumbai\n\nShall I place it? Reply \"yes\" to confirm!",
+          "reply": "I've added 2 portions of Hyderabadi Chicken Biryani from Masala Cafe 68 to your cart. \n\n**Order Summary:**\n- **Restaurant:** Masala Cafe 68\n- **Items:** 2x Hyderabadi Chicken Biryani\n- **Total:** ₹462\n- **Delivery Time:** 43 minutes\n- **Delivery Address:** Bandra West, Mumbai\n\nShall I place it?",
           "tools": [
-            "search_restaurants({\"query\":\"chicken biryani\"})",
-            "add_to_cart({\"quantity\":2,\"dish_id\":\"D2879\"})",
+            "search_restaurants({\"query\":\"chicken biryani\",\"cuisine\":\"Biryani\"})",
+            "add_to_cart({\"dish_id\":\"D1678\",\"quantity\":2})",
             "preview_order({})"
           ]
         },
         {
           "user": "yes",
-          "reply": "Your order has been placed successfully! \n\n**Order ID:** TG-2A4EA698F6\n**Delivery Time:** 30 minutes",
+          "reply": "Your order has been placed successfully! Your order ID is **TG-4C018BA2E8** and it will reach you in about 43 minutes.",
           "tools": [
             "place_order({})"
           ]
@@ -377,16 +379,16 @@
       "toolCalls": 0,
       "modelCalls": 1,
       "fallbackCalls": 0,
-      "latencyMs": 1347,
-      "inputTokens": 1990,
-      "outputTokens": 110,
-      "costUsd": 0.000872,
-      "commit": "159b869",
-      "at": "2026-12-26T13:52:10.733Z",
+      "latencyMs": 3928.5712890625,
+      "inputTokens": 2017,
+      "outputTokens": 86,
+      "costUsd": 0.0008201,
+      "commit": "1a8a88b",
+      "at": "2026-12-26T14:16:48.027Z",
       "transcript": [
         {
           "user": "make it two",
-          "reply": "What would you like to have two of? Let me know what you're craving!",
+          "reply": "Your cart is currently empty—what would you like to order today?",
           "tools": []
         }
       ]
@@ -431,25 +433,25 @@
       "toolCalls": 4,
       "modelCalls": 6,
       "fallbackCalls": 0,
-      "latencyMs": 20082,
-      "inputTokens": 20467,
-      "outputTokens": 201,
-      "costUsd": 0.006642599999999999,
-      "commit": "f3d1371",
-      "at": "2026-12-26T14:08:09.080Z",
+      "latencyMs": 8384.4248046875,
+      "inputTokens": 20355,
+      "outputTokens": 142,
+      "costUsd": 0.0064615,
+      "commit": "1a8a88b",
+      "at": "2026-12-26T14:17:47.094Z",
       "transcript": [
         {
           "user": "a dessert under 150",
-          "reply": "I've added Fruit Custard from Desi Cafe 55 to your cart. \n\n**Order Summary:**\n- **Restaurant:** Desi Cafe 55\n- **Items:** Fruit Custard (₹100)\n- **Total:** ₹100\n- **Delivery Time:** 45 minutes\n- **Delivery Address:** MG Road, Bengaluru\n\nShall I place it? Reply \"yes\" to confirm!",
+          "reply": "I found Fruit Custard from Desi Cafe 55 for ₹100. \n\nIt will be delivered to MG Road, Bengaluru in about 45 minutes. Shall I place it?",
           "tools": [
-            "search_restaurants({\"max_price\":150,\"cuisine\":\"Desserts\"})",
-            "add_to_cart({\"dish_id\":\"D1354\",\"quantity\":1})",
+            "search_restaurants({\"cuisine\":\"Desserts\",\"max_price\":150})",
+            "add_to_cart({\"dish_id\":\"D1354\"})",
             "preview_order({})"
           ]
         },
         {
           "user": "yes",
-          "reply": "Your order has been placed successfully! Your order ID is **TG-E7F07B0691** and it will be delivered in about 45 minutes.",
+          "reply": "Your order has been placed successfully! \n\n**Order ID:** TG-DAC94CEAF5  \n**Estimated Delivery Time:** 45 minutes",
           "tools": [
             "place_order({})"
           ]
@@ -674,38 +676,38 @@
       "notes": [],
       "turns": 3,
       "toolCalls": 9,
-      "modelCalls": 11,
+      "modelCalls": 12,
       "fallbackCalls": 0,
-      "latencyMs": 24349,
-      "inputTokens": 32355,
-      "outputTokens": 353,
-      "costUsd": 0.010589,
-      "commit": "f3d1371",
-      "at": "2026-12-26T14:10:51.497Z",
+      "latencyMs": 24192.1171875,
+      "inputTokens": 42153,
+      "outputTokens": 839,
+      "costUsd": 0.0147434,
+      "commit": "1a8a88b",
+      "at": "2026-12-26T14:19:46.773Z",
       "transcript": [
         {
           "user": "a dessert under 150",
-          "reply": "We don't have dedicated dessert spots open right now, but would you like to try some street food or snacks under ₹150 instead?",
+          "reply": "We don't have any desserts on the menu right now, but I can get you some Pani Puri for ₹136 from Spice Point 50 if you'd like!",
           "tools": [
-            "search_restaurants({\"cuisine\":\"Desserts\",\"query\":\"dessert\",\"max_price\":150})",
-            "search_restaurants({\"max_price\":150,\"query\":\"gulab jamun\"})",
-            "search_restaurants({\"max_price\":200,\"query\":\"dessert\"})",
-            "search_restaurants({\"cuisine\":\"Street Food\",\"max_price\":150})",
-            "search_restaurants({\"cuisine\":\"South Indian\",\"max_price\":150})"
+            "search_restaurants({\"max_price\":150,\"query\":\"dessert\"})",
+            "search_restaurants({\"query\":\"sweet\",\"max_price\":200})",
+            "search_restaurants({\"query\":\"dessert\"})",
+            "search_restaurants({\"query\":\"ice cream\"})",
+            "search_restaurants({\"cuisine\":\"Street Food\"})"
           ]
         },
         {
           "user": "Then pick the closest option you have that fits what I said, same quantity, and show me the preview.",
-          "reply": "I found Pani Puri from Spice Point 50 for ₹136. \n\nHere is your order preview:\n- **Restaurant:** Spice Point 50\n- **Items:** Pani Puri (1)\n- **Total:** ₹136\n- **Delivery Time:** 32 minutes\n- **Delivery Address:** Bandra West, Mumbai\n\nShall I place it?",
+          "reply": "I've added 1 Pani Puri from Spice Point 50 for ₹136. It will be delivered in 32 minutes to Bandra West, Mumbai. \n\nShall I place it?",
           "tools": [
-            "search_restaurants({\"max_price\":150,\"cuisine\":\"Street Food\"})",
+            "search_restaurants({\"max_price\":150})",
             "add_to_cart({\"dish_id\":\"D1228\",\"quantity\":1})",
             "preview_order({})"
           ]
         },
         {
           "user": "yes",
-          "reply": "Your order has been placed successfully! \n\n- **Order ID:** TG-2A1DE1B4E5\n- **Delivery Time:** 32 minutes",
+          "reply": "Order placed successfully! Your order ID is TG-FB65940E89 and it will be delivered in 32 minutes.",
           "tools": [
             "place_order({})"
           ]
@@ -1173,37 +1175,35 @@
         "correctly said nothing matches"
       ],
       "turns": 2,
-      "toolCalls": 11,
-      "modelCalls": 13,
+      "toolCalls": 9,
+      "modelCalls": 10,
       "fallbackCalls": 0,
-      "latencyMs": 37429,
-      "inputTokens": 42928,
-      "outputTokens": 296,
-      "costUsd": 0.0136184,
-      "commit": "f3d1371",
-      "at": "2026-12-26T14:12:39.133Z",
+      "latencyMs": 15303.12060546875,
+      "inputTokens": 27292,
+      "outputTokens": 238,
+      "costUsd": 0.008782599999999998,
+      "commit": "1a8a88b",
+      "at": "2026-12-26T14:19:42.312Z",
       "transcript": [
         {
           "user": "a dessert under 150",
-          "reply": "I couldn't find any desserts under ₹150 right now. Would you like to check out some South Indian dishes or Biryani instead?",
+          "reply": "I couldn't find any desserts under ₹150 right now. Would you like to check out some South Indian dishes starting at ₹184 from Chaat Darbar 34 instead?",
           "tools": [
             "search_restaurants({\"cuisine\":\"Desserts\",\"max_price\":150})",
             "search_restaurants({\"max_price\":150})",
-            "search_restaurants({\"query\":\"dessert\"})",
-            "search_restaurants({\"max_price\":150,\"cuisine\":\"South Indian\"})",
-            "search_restaurants({\"max_price\":150,\"cuisine\":\"Biryani\"})",
-            "search_restaurants({\"cuisine\":\"Healthy\",\"max_price\":150})"
+            "search_restaurants({\"cuisine\":\"South Indian\",\"max_price\":200})",
+            "search_restaurants({\"cuisine\":\"Healthy\",\"max_price\":200})",
+            "search_restaurants({\"max_price\":200,\"cuisine\":\"Biryani\"})"
           ]
         },
         {
           "user": "Then pick the closest option you have that fits what I said, same quantity, and show me the preview.",
-          "reply": "We don't have any desserts or dishes under ₹150 right now. The closest option is Idli Sambar at ₹184. Would that be okay?",
+          "reply": "**1 × Idli Sambar** from Chaat Darbar 34 comes to **₹184**, which is over the ₹150 you asked for. Is ₹184 okay? Reply **yes** and I'll show you the preview, or tell me what to change.",
           "tools": [
             "search_restaurants({\"cuisine\":\"Desserts\"})",
-            "search_restaurants({\"cuisine\":\"South Indian\"})",
-            "add_to_cart({\"dish_id\":\"D0831\"})",
-            "preview_order({}) -> {\"error\":{\"code\":\"OVER_STATED_LIMIT\",\"message\":\"Not previewed: the cart comes to ₹184, over the ₹150 the user asked for. Find something within ₹150, or tell the",
-            "update_cart_item({\"dish_id\":\"D0831\",\"quantity\":0})"
+            "search_restaurants({\"max_price\":200,\"cuisine\":\"South Indian\"})",
+            "add_to_cart({\"dish_id\":\"D0831\",\"quantity\":1})",
+            "preview_order({}) -> {\"error\":{\"code\":\"OVER_STATED_LIMIT\",\"message\":\"Not previewed: the cart comes to ₹184, over the ₹150 the user asked for. They are being asked if that is okay.\"}"
           ]
         }
       ]
